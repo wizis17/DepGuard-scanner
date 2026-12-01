@@ -124,10 +124,17 @@ The file is [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It runs o
 5. `npm test`
 6. `npm run build`
 
+**Frontend job** (added in week 4):
+
+1. `npm ci`
+2. `npm run lint` (oxlint)
+3. `npm test` (Vitest + Testing Library, no backend needed)
+4. `npm run build` (TypeScript check, then Vite production build)
+
 **To add later:**
 
-- a `frontend` job (typecheck, test, build) once `frontend/` exists in week 4
-- ESLint and Prettier checks once a lint config is added
+- a lint step for the backend
+- end-to-end tests that run the frontend against the real backend (week 14)
 - integration tests that use the real database (weeks 5–11; `DATABASE_URL` is already available in CI)
 
 Merge only when CI is green.
@@ -147,7 +154,7 @@ There is no deployment yet. When the MVP is ready to host:
 GitHub → repository **Settings → Branches → Add branch ruleset** (or *branch protection rule*) for `main`:
 
 - [x] Require a pull request before merging. Set **required approvals to 0**, because GitHub doesn't let you approve your own PR.
-- [x] Require status checks to pass, and select **`Backend`** (it appears after CI has run once).
+- [x] Require status checks to pass, and select **`Backend`** and **`Frontend`** (each appears after CI has run once).
 - [x] Block force pushes.
 - [ ] Optional: allow only squash merges (Settings → General → Pull Requests), so each PR becomes one commit on `main`.
 
