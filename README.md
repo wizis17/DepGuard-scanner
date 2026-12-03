@@ -24,7 +24,7 @@ Future work (after the MVP): Python and Maven support, GitHub repository scannin
 
 | Layer    | Technology                  |
 | -------- | --------------------------- |
-| Frontend | React + TypeScript          |
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS 4 |
 | Backend  | Node.js + Express + TypeScript |
 | Database | PostgreSQL + Prisma ORM     |
 | Advisory | OSV API                     |
@@ -32,11 +32,11 @@ Future work (after the MVP): Python and Maven support, GitHub repository scannin
 ## Repository layout
 
 ```
-docs/               Project guide, progress tracker, report templates, prototype demo
+docs/               Project guide, progress tracker, report templates, wireframes, reports
 docker-compose.yml  Local PostgreSQL for development
-backend/            Express + TypeScript REST API, Prisma schema and migrations
-frontend/           (planned) React dashboard
-test-fixtures/      (planned) Controlled vulnerable/patched lockfiles for evaluation
+backend/            Express + TypeScript REST API, Prisma schema and migrations, lockfile parser
+frontend/           React + TypeScript + Tailwind web app (see frontend/README.md)
+test-fixtures/      Real lockfiles used by the parser tests (more cases added for evaluation)
 ```
 
 ## Local development
@@ -77,6 +77,24 @@ npm run dev              # API on http://localhost:4000
 Check the connection: <http://localhost:4000/api/health/db> should return
 `{"status":"ok","database":"connected"}`.
 
+### 3. Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev              # web app on http://localhost:5173
+```
+
+The page shows "API connected" and "Database connected" when everything is running. If not, it
+tells you which part is down and the command to start it. In development, Vite forwards `/api/...`
+requests to the backend on port 4000.
+
+```
+browser ─► localhost:5173 (Vite) ──/api──► localhost:4000 (Express) ─► localhost:5433 (PostgreSQL)
+```
+
 ### How the backend connects to the database
 
 ```
@@ -106,6 +124,7 @@ To use a GUI client (DBeaver, pgAdmin, TablePlus), connect with the settings in 
 - [Progress tracker](docs/Project%2020%20Progress%20Tracker.md)
 - [Daily & weekly report templates](docs/Project%2020%20Daily%20%26%20Weekly%20Report%20Templates.md)
 - [Git & CI/CD workflow](docs/Git%20and%20CI-CD%20Workflow.md)
+- [UI wireframes](docs/wireframes/README.md)
 - Clickable prototype: `docs/DepGuard Scanner Demo.html` (download and open in a browser)
 
 ## Status
