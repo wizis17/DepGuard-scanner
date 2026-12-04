@@ -1,21 +1,21 @@
 # Project 20 Progress Tracker
 
-Created Nov 6, 2026 · Updated Dec 1, 2026
+Created Nov 6, 2026 · Updated Dec 4, 2026
 
 ## Where the project stands
 
-The project is in Week 4. The design and parser prototype are merged (PR #3, #4), and the wireframes (4.1) and frontend setup (4.2) are done and waiting to merge. All Week 4 build steps are complete; the open items are from weeks 1–2. Update this table every Friday together with the weekly report.
+Week 4 is finished. The design and parser prototype are merged (PR #3, #4); the wireframes (4.1) and frontend setup (4.2) are built and waiting to merge, then `main` gets the `v0.1-design` tag. Week 5 (login) starts next. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
 
 | Item | Now |
 | --- | --- |
 | Current week | Week 4 of 16 (30 Nov–4 Dec); week 1 started Mon 9 Nov 2026 |
 | Current phase | Phase 1 — Research and design |
-| Current step | Catch up on 1.1–1.3, 2.2, 2.3; decide auth method before 5.1 |
-| Next milestone | Initial application (week 4), due Dec 4, 2026; tag `v0.1-design` |
+| Current step | Merge week-4 PR and tag `v0.1-design`; decide auth method; then 5.1. Catch up on 1.1–1.3, 2.2, 2.3 |
+| Next milestone | Tag `v0.1-design` (Phase 1 done) after the merge; then working login (week 5), Dec 11, 2026 |
 | Final submission | Week 16, due Feb 26, 2027 |
 | Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job |
 | Blockers | Supervisor approval and official report format not yet confirmed (1.1–1.3) |
-| Latest reports | Weekly: [W03](reports/weekly/P20-Weekly-W03-2026-11-27.md) · Daily: [24 Nov](reports/daily/P20-Daily-2026-11-24.md), [25 Nov](reports/daily/P20-Daily-2026-11-25.md), [26 Nov](reports/daily/P20-Daily-2026-11-26.md), [1 Dec](reports/daily/P20-Daily-2026-12-01.md) · All: [daily/](reports/daily/), [weekly/](reports/weekly/) |
+| Latest reports | Weekly: [W04](reports/weekly/P20-Weekly-W04-2026-12-04.md), [W03](reports/weekly/P20-Weekly-W03-2026-11-27.md) · Daily: [24 Nov](reports/daily/P20-Daily-2026-11-24.md), [25 Nov](reports/daily/P20-Daily-2026-11-25.md), [26 Nov](reports/daily/P20-Daily-2026-11-26.md), [1 Dec](reports/daily/P20-Daily-2026-12-01.md) · All: [daily/](reports/daily/), [weekly/](reports/weekly/) |
 
 Status key: **Not started** → **In progress** → **Done**; use **Blocked** when waiting on someone, **Skipped** for optional items dropped from scope.
 
@@ -28,7 +28,7 @@ One row per roadmap week; change Status as work moves and paste the proof (commi
 | 1 | 9–13 Nov | Research and design | Approved problem and scope | In progress | Waiting for supervisor confirmation (1.1–1.3) |
 | 2 | 16–20 Nov | Research and design | Proposal draft and literature review | In progress | Proposal done: `docs/DepGuard Scanner — Project Proposal.pdf` (`ccae893`); requirements list and literature review not yet drafted |
 | 3 | 23–27 Nov | Research and design | Design document (architecture, ERD, UML, workflow) | Done | Guide §5, §9, §10, §15, Appendix A (`fe51f1c`); parser prototype (`4511366`); merged in PR #3 and #4 |
-| 4 | 30 Nov–4 Dec | Research and design | Wireframes, project setup, database migrations | In progress | Backend, Prisma migration, Docker, CI: PR #1. Wireframes: `docs/wireframes` (4.1). Frontend + CI job: `feature/4-frontend-setup` (4.2). To do: merge, tag `v0.1-design` |
+| 4 | 30 Nov–4 Dec | Research and design | Wireframes, project setup, database migrations | In progress | Backend, Prisma migration, Docker, CI: PR #1. Wireframes `421d1f7` (4.1). Frontend + CI job `2c8fde9` (4.2), branch `feature/4-frontend-setup`. Weekly report W04. To do: merge, tag `v0.1-design`, then mark Done |
 | 5 | 7–11 Dec | Core build | Working login and authorization | Not started |  |
 | 6 | 14–18 Dec | Core build | Project management and file upload | Not started |  |
 | 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | Not started |  |
