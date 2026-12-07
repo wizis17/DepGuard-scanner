@@ -41,7 +41,7 @@ test-fixtures/      Real lockfiles used by the parser tests (more cases added fo
 
 ## Local development
 
-Requirements: Node.js 22+, Docker Desktop (running).
+Requirements: Node.js 24.7+ (the backend uses the built-in argon2), Docker Desktop (running).
 
 ### 1. Start the database (Docker)
 
@@ -69,6 +69,8 @@ the data; `docker compose down -v` deletes it.
 ```bash
 cd backend
 cp .env.example .env     # DATABASE_URL already points at the Docker database
+# Then set JWT_SECRET in .env to your own random value (the server refuses the example one):
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install              # also generates the Prisma client
 npm run db:migrate       # creates the tables (first run: name the migration, e.g. "init")
 npm run dev              # API on http://localhost:4000

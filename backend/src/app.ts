@@ -1,20 +1,27 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
+import { createAuthRouter, type AuthOptions } from "./modules/auth/auth.routes.js";
 
 export interface AppOptions {
   corsOrigin: string;
   /** Resolves when the database is reachable. Injected so tests need no real DB. */
   checkDb: () => Promise<void>;
+  /** User store, token signer and cookie settings. Injected so tests need no real DB. */
+  auth: AuthOptions;
 }
 
-export function createApp({ corsOrigin, checkDb }: AppOptions) {
+export function createApp({ corsOrigin, checkDb, auth }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({ origin: corsOrigin }));
+  app.use(cors({ origin: corsOrigin, credentials: true }));
   app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+
+  app.use("/api/auth", createAuthRouter(auth));
 
   // Liveness: the process is up.
   app.get("/api/health", (_req, res) => {

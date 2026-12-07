@@ -39,6 +39,7 @@ jobs:
     env:
       # Throwaway CI database, not a secret.
       DATABASE_URL: postgresql://depguard:ci_password@localhost:5432/depguard_ci?schema=public
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
       NODE_ENV: test
 
     steps:
