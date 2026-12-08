@@ -8,8 +8,11 @@ const LOCKFILE = Buffer.from(JSON.stringify({ name: "shop-api", lockfileVersion:
 const MANIFEST = Buffer.from(JSON.stringify({ name: "shop-api", dependencies: {} }));
 const MB = 1024 * 1024;
 
-/** A valid JSON object of exactly `bytes` bytes. */
-const jsonOfSize = (bytes: number) => Buffer.from(`{"a":"${"x".repeat(bytes - 8)}"}`);
+/** A valid lockfile of exactly `bytes` bytes. */
+function jsonOfSize(bytes: number) {
+  const [head, tail] = ['{"lockfileVersion":3,"packages":{},"padding":"', '"}'];
+  return Buffer.from(head + "x".repeat(bytes - head.length - tail.length) + tail);
+}
 
 const scansUrl = (projectId: string) => `/api/projects/${projectId}/scans`;
 
@@ -133,7 +136,22 @@ describe("POST /api/projects/:projectId/scans", () => {
     expect(res.status).toBe(400);
     expect(res.body.details).toEqual([
       { field: "lockfile", message: "This file must contain a JSON object, like the files npm writes." },
-      { field: "manifest", message: "This file isn't valid JSON." },
+      {
+        field: "manifest",
+        message: 'This file isn\'t valid JSON (line 1: unexpected "}"). Fix it, or remove it to scan the lockfile alone.',
+      },
+    ]);
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("rejects a package.json chosen as the lockfile, and queues nothing", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", MANIFEST, "package.json");
+
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual([
+      { field: "lockfile", message: "This is a package.json, not a package-lock.json. Choose package-lock.json here." },
     ]);
     expect(await scansOf(alice, project.id)).toEqual([]);
   });

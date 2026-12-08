@@ -49,27 +49,49 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const keysOf = (value: unknown): string[] => (isObject(value) ? Object.keys(value) : []);
 
+/** Keys a package.json has; used to spot one picked by mistake. */
+const MANIFEST_KEYS = ["dependencies", "devDependencies", "scripts", "version", "name"];
+
+export type LockfileShape =
+  | { ok: true; lockfileVersion: number; packages: Record<string, unknown> }
+  | { ok: false; message: string };
+
+/**
+ * Whether a parsed JSON object is a lockfile this parser can read. The messages are shown to
+ * the user as they are, both at upload (tracker 6.3) and by the parser.
+ */
+export function checkLockfileShape(json: Record<string, unknown>): LockfileShape {
+  if (typeof json.lockfileVersion !== "number") {
+    if (!("lockfileVersion" in json) && MANIFEST_KEYS.some((key) => key in json)) {
+      return fail("This is a package.json, not a package-lock.json. Choose package-lock.json here.");
+    }
+    return fail("This isn't a package-lock.json (no lockfileVersion field).");
+  }
+  if (json.lockfileVersion === 1 && json.packages === undefined) {
+    return fail("Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it.");
+  }
+  if (!isObject(json.packages)) {
+    return fail('This isn\'t a valid package-lock.json (no "packages" section).');
+  }
+  return { ok: true, lockfileVersion: json.lockfileVersion, packages: json.packages };
+}
+
+const fail = (message: string): LockfileShape => ({ ok: false, message });
+
 export function parseLockfile(text: string): ParsedLockfile {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new LockfileParseError("The file is not valid JSON.");
+    throw new LockfileParseError("This file isn't valid JSON.");
   }
 
-  if (!isObject(json) || typeof json.lockfileVersion !== "number") {
-    throw new LockfileParseError("The file is not a package-lock.json (no lockfileVersion field).");
-  }
-  if (json.lockfileVersion === 1 && json.packages === undefined) {
-    throw new LockfileParseError(
-      "lockfileVersion 1 is not supported yet. Regenerate the lockfile with npm 7 or newer.",
-    );
-  }
-  if (!isObject(json.packages)) {
-    throw new LockfileParseError("The file is not a package-lock.json (missing \"packages\" section).");
-  }
+  if (!isObject(json)) throw new LockfileParseError("This file must contain a JSON object, like the files npm writes.");
+  const shape = checkLockfileShape(json);
+  if (!shape.ok) throw new LockfileParseError(shape.message);
+  const { packages } = shape;
 
-  const root: PackageEntry = isObject(json.packages[""]) ? json.packages[""] : {};
+  const root: PackageEntry = isObject(packages[""]) ? packages[""] : {};
   const directNames = new Set([
     ...keysOf(root.dependencies),
     ...keysOf(root.devDependencies),
@@ -79,7 +101,7 @@ export function parseLockfile(text: string): ParsedLockfile {
 
   const dependencies: LockfileDependency[] = [];
   const skipped: SkippedEntry[] = [];
-  for (const [path, value] of Object.entries(json.packages)) {
+  for (const [path, value] of Object.entries(packages)) {
     // Root project and workspace source folders are the user's own code.
     if (!path.includes(NODE_MODULES)) continue;
     if (!isObject(value)) {

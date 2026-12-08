@@ -1,25 +1,17 @@
 import { useId, useRef, useState, type DragEvent } from 'react'
 import { startScan, type ScanSummary } from '../api/projects'
 import { formatFileSize } from '../format'
+import { checkChosenFile, type Slot } from '../scan-files'
 import { primaryButton } from './button-styles'
 import { FormAlert } from './form'
-
-/** Per file, same as the API (guide §15). */
-const MAX_BYTES = 5 * 1024 * 1024
-
-type Slot = 'lockfile' | 'manifest'
 
 const slots: Record<Slot, { title: string; tag: string }> = {
   lockfile: { title: 'package-lock.json', tag: 'Required' },
   manifest: { title: 'package.json', tag: 'Optional' },
 }
 
-/** The checks that need no reading of the file; the server repeats them and parses the JSON. */
-function quickCheck(file: File): string | undefined {
-  if (!/\.json$/i.test(file.name)) return 'Only .json files can be uploaded.'
-  if (file.size > MAX_BYTES) return `This file is ${formatFileSize(file.size)}. The limit is 5 MB.`
-  return undefined
-}
+/** What the browser's check found for a chosen file, for the line under its name. */
+type Checked = { status: 'checking' } | { status: 'done'; lockfileVersion: number | null }
 
 interface ScanUploadProps {
   projectId: string
@@ -28,20 +20,31 @@ interface ScanUploadProps {
   onProjectGone(): void
 }
 
-/** The two file cards and "Start scan" from wireframe 4 (tracker 6.2). */
+/** The two file cards and "Start scan" from wireframe 4 (tracker 6.2, 6.3). */
 export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: ScanUploadProps) {
   const [files, setFiles] = useState<Record<Slot, File | null>>({ lockfile: null, manifest: null })
+  const [checked, setChecked] = useState<Partial<Record<Slot, Checked>>>({})
   const [errors, setErrors] = useState<Partial<Record<Slot, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [queued, setQueued] = useState(false)
   const cards = useRef<Partial<Record<Slot, HTMLDivElement | null>>>({})
+  // The file each card shows now. A check that finishes for an older file is ignored.
+  const latest = useRef<Partial<Record<Slot, File | null>>>({})
 
-  function choose(slot: Slot, file: File | null) {
+  async function choose(slot: Slot, file: File | null) {
+    latest.current[slot] = file
     setFiles((current) => ({ ...current, [slot]: file }))
-    setErrors((current) => ({ ...current, [slot]: file ? quickCheck(file) : undefined }))
+    setErrors((current) => ({ ...current, [slot]: undefined }))
+    setChecked((current) => ({ ...current, [slot]: file ? { status: 'checking' } : undefined }))
     setFormError(null)
     setQueued(false)
+    if (!file) return
+
+    const result = await checkChosenFile(slot, file)
+    if (latest.current[slot] !== file) return
+    setChecked((current) => ({ ...current, [slot]: { status: 'done', lockfileVersion: result.ok ? result.lockfileVersion : null } }))
+    if (!result.ok) setErrors((current) => ({ ...current, [slot]: result.message }))
   }
 
   async function submit() {
@@ -57,7 +60,9 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
     setBusy(false)
 
     if (result.ok) {
+      latest.current = {}
       setFiles({ lockfile: null, manifest: null })
+      setChecked({})
       setErrors({})
       setQueued(true)
       onQueued(result.value)
@@ -78,6 +83,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
   }
 
   const hasError = Object.values(errors).some(Boolean)
+  const checking = Object.values(checked).some((c) => c?.status === 'checking')
 
   return (
     <section aria-labelledby="upload-title" className="grid gap-4">
@@ -90,6 +96,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
             key={slot}
             slot={slot}
             file={files[slot]}
+            checked={checked[slot]}
             error={errors[slot]}
             disabled={busy}
             cardRef={(el) => {
@@ -108,7 +115,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">JSON files only, up to 5 MB each. Files are read, never installed or run.</p>
-        <button type="button" className={primaryButton} disabled={busy || hasError} onClick={submit}>
+        <button type="button" className={primaryButton} disabled={busy || hasError || checking} onClick={submit}>
           {busy ? 'Uploading…' : 'Start scan'}
         </button>
       </div>
@@ -122,13 +129,14 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
 interface FileCardProps {
   slot: Slot
   file: File | null
+  checked: Checked | undefined
   error: string | undefined
   disabled: boolean
   cardRef(el: HTMLDivElement | null): void
   onChoose(file: File | null): void
 }
 
-function FileCard({ slot, file, error, disabled, cardRef, onChoose }: FileCardProps) {
+function FileCard({ slot, file, checked, error, disabled, cardRef, onChoose }: FileCardProps) {
   const id = useId()
   const { title, tag } = slots[slot]
   const [dragging, setDragging] = useState(false)
@@ -153,7 +161,14 @@ function FileCard({ slot, file, error, disabled, cardRef, onChoose }: FileCardPr
     if (dropped && !disabled) pick(dropped)
   }
 
-  const border = error ? 'border-danger/60' : file ? 'border-ok/50' : 'border-rule'
+  const good = !error && checked?.status === 'done'
+  const border = error ? 'border-danger/60' : good ? 'border-ok/50' : 'border-rule'
+  const details =
+    checked?.status === 'checking'
+      ? 'Checking…'
+      : checked?.lockfileVersion
+        ? `${formatFileSize(file?.size ?? 0)}, lockfile version ${checked.lockfileVersion}`
+        : formatFileSize(file?.size ?? 0)
 
   return (
     <div
@@ -175,15 +190,17 @@ function FileCard({ slot, file, error, disabled, cardRef, onChoose }: FileCardPr
         <div className="flex items-center gap-3 rounded-lg border border-rule px-3 py-2.5">
           <span
             aria-hidden="true"
-            className={`grid size-8 shrink-0 place-items-center rounded-md ${error ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ok'}`}
+            className={`grid size-8 shrink-0 place-items-center rounded-md ${
+              error ? 'bg-danger-soft text-danger' : good ? 'bg-surface-2 text-ok' : 'bg-surface-2 text-muted'
+            }`}
           >
-            {error ? <DocIcon /> : <CheckIcon />}
+            {good ? <CheckIcon /> : <DocIcon />}
           </span>
           <span className="grid min-w-0 flex-1">
             <span data-file-name className="font-mono text-sm break-all">
               {file.name}
             </span>
-            <span className="text-xs text-muted">{formatFileSize(file.size)}</span>
+            <span className="text-xs text-muted">{details}</span>
           </span>
           <button
             ref={focusIfAsked}

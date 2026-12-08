@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { checkChosenFile, type Slot } from '../scan-files'
 
 interface Account {
   user: { id: string; name: string; email: string }
@@ -36,20 +37,10 @@ type Handler = (body: Body, params: Record<string, string>) => Answer | Promise<
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
-/** The backend's per-file checks (backend/src/modules/scan-files/json-file.ts), simplified. */
-async function fileProblem(file: File): Promise<string | null> {
-  if (!/\.json$/i.test(file.name)) return 'Only .json files can be uploaded.'
-  const text = await file.text()
-  if (!text.trim()) return 'This file is empty.'
-  try {
-    const json: unknown = JSON.parse(text)
-    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
-      return 'This file must contain a JSON object, like the files npm writes.'
-    }
-  } catch {
-    return "This file isn't valid JSON."
-  }
-  return null
+/** The backend's per-file checks; test-fixtures/upload-checks.json keeps the two identical. */
+async function fileProblem(slot: Slot, file: File): Promise<string | null> {
+  const result = await checkChosenFile(slot, file)
+  return result.ok ? null : result.message
 }
 
 function json(status: number, body: unknown) {
@@ -190,7 +181,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       const details = []
       if (!(lockfile instanceof File)) details.push({ field: 'lockfile', message: 'Choose your package-lock.json file.' })
       for (const [field, file] of files) {
-        const message = await fileProblem(file)
+        const message = await fileProblem(field as Slot, file)
         if (message) details.push({ field, message })
       }
       if (details.length) return json(400, { error: 'Invalid input', details })

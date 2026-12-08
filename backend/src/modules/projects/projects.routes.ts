@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { invalidInput, sendInvalid, type FieldProblem } from "../../http/invalid-input.js";
-import { MAX_UPLOAD_BYTES, readJsonFile } from "../scan-files/json-file.js";
+import { checkScanFile } from "../scan-files/check-file.js";
+import { MAX_UPLOAD_BYTES } from "../scan-files/json-file.js";
 import { replyAfterBody } from "../scan-files/reply-after-body.js";
 import { displayFileName, receiveUpload, type UploadedFiles } from "../scan-files/receive-upload.js";
 import { requireAuth } from "../auth/require-auth.js";
@@ -89,12 +90,12 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
     if (!lockfile) {
       problems.push({ field: "lockfile", message: "Choose your package-lock.json file." });
     } else {
-      const read = readJsonFile(lockfile);
-      if (!read.ok) problems.push({ field: "lockfile", message: read.message });
+      const check = checkScanFile("lockfile", lockfile);
+      if (!check.ok) problems.push({ field: "lockfile", message: check.message });
     }
     if (manifest) {
-      const read = readJsonFile(manifest);
-      if (!read.ok) problems.push({ field: "manifest", message: read.message });
+      const check = checkScanFile("manifest", manifest);
+      if (!check.ok) problems.push({ field: "manifest", message: check.message });
     }
     if (problems.length > 0 || !lockfile) return sendInvalid(res, problems);
 
