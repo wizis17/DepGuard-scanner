@@ -89,8 +89,9 @@ npm install
 npm run dev              # web app on http://localhost:5173
 ```
 
-The page shows "API connected" and "Database connected" when everything is running. If not, it
-tells you which part is down and the command to start it. In development, Vite forwards `/api/...`
+Open the app and create an account on the sign-up page. After sign-in, the Projects page shows
+"API connected" and "Database connected" when everything is running. If not, it tells you which part
+is down and the command to start it. In development, Vite forwards `/api/...`
 requests to the backend on port 4000.
 
 ```
@@ -131,4 +132,5 @@ To use a GUI client (DBeaver, pgAdmin, TablePlus), connect with the settings in 
 
 ## Status
 
-Phase 1: research and design. See the [progress tracker](docs/Project%2020%20Progress%20Tracker.md).
+Phase 2: core build. Sign-up, sign-in and sign-out work; projects and lockfile upload come next.
+See the [progress tracker](docs/Project%2020%20Progress%20Tracker.md).

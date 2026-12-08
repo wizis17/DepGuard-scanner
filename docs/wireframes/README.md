@@ -41,13 +41,22 @@ Tracker step **4.1**, created 2026-12-01. Nine screens in the order a developer 
 | Scan steps include "validate" | Validate is already done when the progress screen opens | Files that fail validation get a 400 and never create a scan (guide §10) |
 | Suggested upgrade command for every finding | A command for direct packages; "upgrade the parent or add an `overrides` entry" for transitive ones | `npm install qs@6.7.3` doesn't replace a `qs` that `express` installs |
 
+## Built differently from the wireframes
+
+| Screen | Wireframe shows | Built | Reason |
+| --- | --- | --- | --- |
+| 2 Sign in | "Continue with GitHub" button and "or" divider | Removed | Guide D15 |
+| 2 Sign in, 401 | Password field marked red | No field marked; only the message box | The message must not suggest which field is wrong (guide D16) |
+| 2 Sign up | "At least 12 characters." | "At least 8 characters." | Matches the API rule (8–128, guide §15). The error replaces the hint, so the rule is not shown twice |
+| 3 Header | Initials only | Initials and a "Sign out" button | Sign-out needed a place before the account menu exists |
+
 ## Open decisions found while designing
 
 These also appear in guide Appendix A, under open decisions.
 
 | Decision | Options | Decide by |
 | --- | --- | --- |
-| "Continue with GitHub" sign-in | Keep (needs a GitHub OAuth app, callback route, nullable `passwordHash` and a `githubId` on User) or drop the button | Start of week 5, together with the auth method |
+| "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). The built pages have no GitHub button or "or" divider | — |
 | Live scan steps on screen 5 | Add `currentStep` and `checkedCount` to Scan, or show only a spinner and the status | Week 11 (11.1) |
 | "Scan again" | New upload each time, or store the last lockfile for a one-click rescan | Week 9 (9.3) |
 | Dependency path ("Comes from") | The parser must record parent links from each entry's `dependencies` (today it stores only the lockfile path) | Week 7–8 |
