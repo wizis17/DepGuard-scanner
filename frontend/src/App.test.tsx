@@ -1,24 +1,11 @@
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import App from './App'
-import { AuthProvider } from './auth/AuthContext'
 import { fakeServer } from './test/fake-server'
-
-function renderAt(path: string) {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MemoryRouter>,
-  )
-  return userEvent.setup()
-}
+import { renderAt } from './test/render-app'
 
 const signInHeading = () => screen.findByRole('heading', { name: 'Sign in' })
-const projectsHeading = () => screen.findByRole('heading', { name: 'Projects' })
+// A user with no projects sees the "Create your first project" screen (wireframe 03).
+const projectsHeading = () => screen.findByRole('heading', { name: 'Create your first project' })
 
 describe('route guard', () => {
   it('sends a signed-out visitor from a protected page to sign in', async () => {
@@ -236,6 +223,6 @@ describe('sign out', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out.")
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Create your first project' })).toBeInTheDocument()
   })
 })

@@ -3,6 +3,8 @@ import { env } from "./config/env.js";
 import { checkDatabase, prisma } from "./db/prisma.js";
 import { createPrismaUserStore } from "./modules/auth/prisma-user-store.js";
 import { createSessionTokens } from "./modules/auth/token.js";
+import { createPrismaOwnershipStore } from "./modules/ownership/prisma-ownership-store.js";
+import { createPrismaProjectStore } from "./modules/projects/prisma-project-store.js";
 
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
@@ -13,6 +15,10 @@ const app = createApp({
     secureCookies: env.NODE_ENV === "production",
     loginLimit: 10,
     registerLimit: 10,
+  },
+  projects: {
+    store: createPrismaProjectStore(prisma),
+    ownership: createPrismaOwnershipStore(prisma),
   },
 });
 

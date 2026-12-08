@@ -9,6 +9,8 @@ export interface AuthContextValue {
   signedIn(user: User): void
   /** Ends the session on the server. false: the server could not be reached, still signed in. */
   signOut(): Promise<boolean>
+  /** Call when the API answers 401: the cookie expired, so the guard sends the user to sign in. */
+  sessionEnded(): void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
