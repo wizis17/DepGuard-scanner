@@ -10,7 +10,7 @@ Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` i
 | --- | --- |
 | Current week | Week 5 of 16 (7–11 Dec); week 1 started Mon 9 Nov 2026 |
 | Current phase | Phase 2 — Core build |
-| Current step | Open and merge the week-5 PR; fix `cross-spawn`; then week 6 (6.1 projects). Catch up on 1.1–1.3, 2.2, 2.3 |
+| Current step | Open and merge the week-5 PR (CI green; `cross-spawn` fixed, D18); then week 6 (6.1 projects). Catch up on 1.1–1.3, 2.2, 2.3 |
 | Next milestone | Working login and authorization (week 5), Dec 11, 2026; then tag `v0.2-auth-upload` after week 6 |
 | Final submission | Week 16, due Feb 26, 2027 |
 | Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job (PR #6, #7); tag `v0.1-design`; sign-in API: register, login, logout, me; sign-in and sign-up pages with route guard and sign-out; ownership check (`feature/5-auth`) |
