@@ -1,36 +1,29 @@
-import { ApiStatus } from './components/ApiStatus'
+import { Navigate, Route, Routes } from 'react-router'
+import { RequireAuth, SignedOutOnly } from './auth/guards'
+import { AppLayout } from './components/AppLayout'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { ProjectsPage } from './pages/ProjectsPage'
+import { SignInPage } from './pages/SignInPage'
+import { SignUpPage } from './pages/SignUpPage'
 
-function Logo() {
-  return (
-    <span className="inline-flex items-center gap-2 font-extrabold tracking-tight">
-      <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true">
-        <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M8 8.5h5.5a3.5 3.5 0 0 1 0 7H8z" fill="none" stroke="currentColor" strokeWidth="2" />
-        <circle cx="17.5" cy="6.5" r="2" className="fill-brand" />
-      </svg>
-      DepGuard
-    </span>
-  )
-}
-
+/** Routes (guide §15 and wireframes). main.tsx wraps this in <BrowserRouter> and <AuthProvider>. */
 export default function App() {
   return (
-    <div className="min-h-dvh">
-      <header className="flex h-13 items-center border-b border-rule bg-surface px-5">
-        <Logo />
-      </header>
+    <Routes>
+      <Route element={<SignedOutOnly />}>
+        <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/sign-up" element={<SignUpPage />} />
+      </Route>
 
-      <main className="mx-auto grid max-w-2xl gap-6 px-4 py-10 sm:px-6">
-        <div className="grid gap-2">
-          <h1 className="text-3xl font-extrabold tracking-tight">DepGuard Scanner</h1>
-          <p className="max-w-[60ch] text-muted">
-            Find known vulnerabilities in your npm dependencies. This is the initial application (tracker step 4.2): it
-            only checks that the frontend can reach the API and the database. The screens in{' '}
-            <code className="text-sm">docs/wireframes</code> are built from week 5 on.
-          </p>
-        </div>
-        <ApiStatus />
-      </main>
-    </div>
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route path="/projects" element={<ProjectsPage />} />
+        </Route>
+      </Route>
+
+      {/* The public landing page (wireframe 01) is week 12; until then / opens the app. */}
+      <Route path="/" element={<Navigate to="/projects" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
   )
 }

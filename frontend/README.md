@@ -25,13 +25,30 @@ In development, Vite forwards every `/api/...` request to the backend on `http:/
 | `npm run typecheck` | TypeScript, no build |
 | `npm run build` | Typecheck and production build into `dist/` |
 
+## Pages and sign-in
+
+| Path | Page | Who can open it |
+| --- | --- | --- |
+| `/sign-in`, `/sign-up` | Sign in, create account (wireframe 02) | Signed-out visitors; a signed-in user is sent to `/projects` |
+| `/projects` | Projects (placeholder until step 6.1) | Signed-in users; others are sent to `/sign-in` |
+| `/` | Opens `/projects` (the public landing page is week 12) | Anyone |
+| anything else | Page not found | Anyone |
+
+The session is an `httpOnly` cookie set by the backend, so the page can't read it. On load, `AuthProvider` asks `GET /api/auth/me` who is signed in; until it answers, guarded pages show "Loading…". Routing uses React Router 8 (`react-router`; the old `react-router-dom` package no longer exists).
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
+| `src/App.tsx` | The routes |
 | `src/api/` | Calls to the backend API (one file per resource) |
-| `src/components/` | UI pieces; each has a `*.test.tsx` next to it |
+| `src/auth/` | Who is signed in (`AuthProvider`, `useAuth`) and the route guards |
+| `src/pages/` | One component per page |
+| `src/components/` | Shared UI: header, form fields, status panel |
 | `src/index.css` | Design tokens from `docs/wireframes`: colours (light and dark), severity scale, fonts |
 | `src/test/setup.ts` | Test setup (jest-dom matchers, cleanup) |
+| `src/test/fake-server.ts` | In-memory stand-in for the auth API, used by the page tests |
 
-Severity colours (`sev-critical` … `sev-unknown`) are only for showing a finding's severity, never for buttons or links.
+Page tests (`src/App.test.tsx`) render the whole app at a URL with a fake server, then use it as a person would: type, click, read the result.
+
+Severity colours (`sev-critical` … `sev-unknown`) are only for showing a finding's severity, never for buttons or links. Form errors use the separate `danger` colour.
