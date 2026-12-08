@@ -1,8 +1,20 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { checkDatabase, prisma } from "./db/prisma.js";
+import { createPrismaUserStore } from "./modules/auth/prisma-user-store.js";
+import { createSessionTokens } from "./modules/auth/token.js";
 
-const app = createApp({ corsOrigin: env.CORS_ORIGIN, checkDb: checkDatabase });
+const app = createApp({
+  corsOrigin: env.CORS_ORIGIN,
+  checkDb: checkDatabase,
+  auth: {
+    users: createPrismaUserStore(prisma),
+    tokens: createSessionTokens(env.JWT_SECRET),
+    secureCookies: env.NODE_ENV === "production",
+    loginLimit: 10,
+    registerLimit: 10,
+  },
+});
 
 const server = app.listen(env.PORT, async () => {
   console.log(`DepGuard API listening on http://localhost:${env.PORT}`);
