@@ -29,9 +29,28 @@ interface SeedProject {
   scans?: Omit<FakeScan, 'id'>[]
 }
 
+/** A JSON body, or the entries of a FormData body (files as File objects). */
 type Body = Record<string, unknown>
 type Answer = Response | 'network-error'
-type Handler = (body: Body, params: Record<string, string>) => Answer
+type Handler = (body: Body, params: Record<string, string>) => Answer | Promise<Answer>
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+/** The backend's per-file checks (backend/src/modules/scan-files/json-file.ts), simplified. */
+async function fileProblem(file: File): Promise<string | null> {
+  if (!/\.json$/i.test(file.name)) return 'Only .json files can be uploaded.'
+  const text = await file.text()
+  if (!text.trim()) return 'This file is empty.'
+  try {
+    const json: unknown = JSON.parse(text)
+    if (typeof json !== 'object' || json === null || Array.isArray(json)) {
+      return 'This file must contain a JSON object, like the files npm writes.'
+    }
+  } catch {
+    return "This file isn't valid JSON."
+  }
+  return null
+}
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -159,6 +178,32 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       projects.delete(id!)
       return new Response(null, { status: 204 })
     },
+    'POST /api/projects/:id/scans': async ({ lockfile, manifest }, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      if (!project) return notFound()
+      const files = Object.entries({ lockfile, manifest }).filter((entry): entry is [string, File] => entry[1] instanceof File)
+      const tooBig = files.find(([, file]) => file.size > MAX_UPLOAD_BYTES)
+      if (tooBig) {
+        return json(413, { error: 'File too large', details: [{ field: tooBig[0], message: 'This file is over the 5 MB limit.' }] })
+      }
+      const details = []
+      if (!(lockfile instanceof File)) details.push({ field: 'lockfile', message: 'Choose your package-lock.json file.' })
+      for (const [field, file] of files) {
+        const message = await fileProblem(file)
+        if (message) details.push({ field, message })
+      }
+      if (details.length) return json(400, { error: 'Invalid input', details })
+      const scan: FakeScan = {
+        id: nextId(),
+        status: 'PENDING',
+        sourceFileName: (lockfile as File).name,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+      }
+      project.scans.unshift(scan)
+      return json(202, { scan })
+    },
   }
 
   /** Finds the handler for "METHOD /path", matching `:id` segments. */
@@ -183,10 +228,15 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       const method = init?.method ?? 'GET'
       const path = String(input)
       requests.push(`${method} ${path}`)
-      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Body) : {}
+      const body: Body =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as Body)
+          : init?.body instanceof FormData
+            ? Object.fromEntries(init.body.entries())
+            : {}
       const found = match(method, path)
       const handler = found && (overrides.get(found.key) ?? routes[found.key])
-      const answer = handler ? handler(body, found.params) : notFound()
+      const answer = handler ? await handler(body, found.params) : notFound()
       if (answer === 'network-error') throw new TypeError('Failed to fetch')
       return answer
     }),
@@ -210,6 +260,9 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     },
     projectIds() {
       return [...projects.keys()]
+    },
+    scanFileNames(projectId: string) {
+      return projects.get(projectId)?.scans.map((s) => s.sourceFileName) ?? []
     },
   }
 }

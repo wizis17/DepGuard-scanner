@@ -55,6 +55,7 @@ async function request<T>(
   if (response.ok) return { ok: true, value: pick(body) }
   switch (response.status) {
     case 400:
+    case 413: // file too large: same shape, the details say which file
       return { ok: false, kind: 'invalid', details: (body.details as FieldError[] | undefined) ?? [] }
     case 401:
       return { ok: false, kind: 'signed-out' }
@@ -88,6 +89,20 @@ export function getProject(id: string, fetchImpl: typeof fetch = fetch) {
 
 export function updateProject(id: string, changes: Partial<ProjectInput>, fetchImpl: typeof fetch = fetch) {
   return request(fetchImpl, projectUrl(id), sendJson('PATCH', changes), (body) => body.project as Project)
+}
+
+export interface ScanFiles {
+  lockfile: File
+  manifest: File | null
+}
+
+/** Uploads package-lock.json (and package.json if given); 202 means the scan is queued. */
+export function startScan(projectId: string, { lockfile, manifest }: ScanFiles, fetchImpl: typeof fetch = fetch) {
+  const form = new FormData()
+  form.append('lockfile', lockfile)
+  if (manifest) form.append('manifest', manifest)
+  // No Content-Type: the browser adds multipart/form-data with the boundary.
+  return request(fetchImpl, `${projectUrl(projectId)}/scans`, { method: 'POST', body: form }, (body) => body.scan as ScanSummary)
 }
 
 export function deleteProject(id: string, fetchImpl: typeof fetch = fetch) {

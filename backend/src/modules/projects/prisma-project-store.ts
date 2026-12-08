@@ -10,6 +10,8 @@ const summaryFields = {
   scans: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
 } as const;
 
+const scanFields = { id: true, status: true, sourceFileName: true, createdAt: true, completedAt: true } as const;
+
 type SummaryRow = Omit<ProjectSummary, "lastScanAt"> & { scans: { createdAt: Date }[] };
 
 function toSummary({ scans, ...project }: SummaryRow): ProjectSummary {
@@ -42,10 +44,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
         where: { id, userId },
         select: {
           ...summaryFields,
-          scans: {
-            select: { id: true, status: true, sourceFileName: true, createdAt: true, completedAt: true },
-            orderBy: { createdAt: "desc" },
-          },
+          scans: { select: scanFields, orderBy: { createdAt: "desc" } },
         },
       });
       if (!row) return null;
@@ -60,6 +59,15 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
     async delete(id, userId) {
       const { count } = await prisma.project.deleteMany({ where: { id, userId } });
       return count > 0;
+    },
+
+    async addScan(projectId, userId, { sourceFileName }) {
+      // One transaction, so the project can't be deleted between the check and the insert.
+      return prisma.$transaction(async (tx) => {
+        const project = await tx.project.findFirst({ where: { id: projectId, userId }, select: { id: true } });
+        if (!project) return null;
+        return tx.scan.create({ data: { projectId, sourceFileName }, select: scanFields });
+      });
     },
   };
 }

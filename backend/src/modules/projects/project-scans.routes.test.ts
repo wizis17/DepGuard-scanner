@@ -1,0 +1,210 @@
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { buildTestApp } from "../../test/build-app.js";
+import { aliceAndBob, createProject } from "../../test/signed-in-users.js";
+
+const UNKNOWN_ID = "99999999-9999-4999-8999-999999999999";
+const LOCKFILE = Buffer.from(JSON.stringify({ name: "shop-api", lockfileVersion: 3, packages: {} }));
+const MANIFEST = Buffer.from(JSON.stringify({ name: "shop-api", dependencies: {} }));
+const MB = 1024 * 1024;
+
+/** A valid JSON object of exactly `bytes` bytes. */
+const jsonOfSize = (bytes: number) => Buffer.from(`{"a":"${"x".repeat(bytes - 8)}"}`);
+
+const scansUrl = (projectId: string) => `/api/projects/${projectId}/scans`;
+
+async function scansOf(agent: request.Agent, projectId: string) {
+  const res = await agent.get(`/api/projects/${projectId}`).expect(200);
+  return res.body.project.scans as unknown[];
+}
+
+describe("POST /api/projects/:projectId/scans", () => {
+  it("returns 401 without a session", async () => {
+    const { app } = buildTestApp();
+    const res = await request(app).post(scansUrl(UNKNOWN_ID)).attach("lockfile", LOCKFILE, "package-lock.json");
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: "Sign in required" });
+  });
+
+  it("accepts a lockfile, queues a scan and returns 202", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", LOCKFILE, "package-lock.json");
+
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({
+      scan: {
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        status: "PENDING",
+        sourceFileName: "package-lock.json",
+        createdAt: expect.any(String),
+        completedAt: null,
+      },
+    });
+    expect(await scansOf(alice, project.id)).toEqual([res.body.scan]);
+    const list = await alice.get("/api/projects");
+    expect(list.body.projects[0].lastScanAt).toBe(res.body.scan.createdAt);
+  });
+
+  it("accepts a lockfile together with package.json", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", LOCKFILE, "package-lock.json")
+      .attach("manifest", MANIFEST, "package.json");
+    expect(res.status).toBe(202);
+  });
+
+  it("records only the file name, not the path some browsers send", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", LOCKFILE, "C:\\fakepath\\shop lock ✓.json");
+    expect(res.status).toBe(202);
+    expect(res.body.scan.sourceFileName).toBe("shop lock ✓.json");
+  });
+
+  it("returns the same 404 for another user's project and for an unknown id, and queues nothing", async () => {
+    const { alice, bob } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    for (const id of [project.id, UNKNOWN_ID, "not-a-uuid"]) {
+      const res = await bob.post(scansUrl(id)).attach("lockfile", LOCKFILE, "package-lock.json");
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "Not found" });
+    }
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("checks ownership before reading the upload (404, not 413, for someone else's project)", async () => {
+    const { alice, bob } = await aliceAndBob();
+    const project = await createProject(alice);
+    // supertest sends "Connection: close", as the Vite proxy does: the body must be read and
+    // discarded before the 404, or Node closes the socket mid-upload and the client sees a reset.
+    const res = await bob.post(scansUrl(project.id)).attach("lockfile", jsonOfSize(5 * MB + 1), "package-lock.json");
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 401, not a dropped connection, for a large upload without a session", async () => {
+    const { app } = buildTestApp();
+    const res = await request(app).post(scansUrl(UNKNOWN_ID)).attach("lockfile", jsonOfSize(2 * MB), "package-lock.json");
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 when no lockfile is sent", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    for (const req of [
+      alice.post(scansUrl(project.id)).send({}),
+      alice.post(scansUrl(project.id)).attach("manifest", MANIFEST, "package.json"),
+    ]) {
+      const res = await req;
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        error: "Invalid input",
+        details: [{ field: "lockfile", message: "Choose your package-lock.json file." }],
+      });
+    }
+  });
+
+  it("returns 400 for a file that is not .json, and queues nothing", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", LOCKFILE, "package-lock.txt");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Invalid input",
+      details: [{ field: "lockfile", message: "Only .json files can be uploaded." }],
+    });
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("reports a problem with each file separately", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", Buffer.from("[]"), "package-lock.json")
+      .attach("manifest", Buffer.from('{"name": "shop",}'), "package.json");
+
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual([
+      { field: "lockfile", message: "This file must contain a JSON object, like the files npm writes." },
+      { field: "manifest", message: "This file isn't valid JSON." },
+    ]);
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("accepts a file of exactly 5 MB", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", jsonOfSize(5 * MB), "package-lock.json");
+    expect(res.status).toBe(202);
+  });
+
+  it("returns 413 for a file over 5 MB, and queues nothing", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", LOCKFILE, "package-lock.json")
+      .attach("manifest", jsonOfSize(5 * MB + 1), "package.json");
+
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({
+      error: "File too large",
+      details: [{ field: "manifest", message: "This file is over the 5 MB limit." }],
+    });
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it.each([
+    ["a file under another name", (r: request.Test) => r.attach("file", LOCKFILE, "package-lock.json"), "file"],
+    [
+      "two lockfiles",
+      (r: request.Test) => r.attach("lockfile", LOCKFILE, "a.json").attach("lockfile", LOCKFILE, "b.json"),
+      "lockfile",
+    ],
+  ])("returns 400 for %s", async (_label, build, field) => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await build(alice.post(scansUrl(project.id)));
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Invalid input",
+      details: [{ field, message: "Send one package-lock.json (lockfile) and at most one package.json (manifest)." }],
+    });
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("returns 400 when text fields are sent along with the files", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice.post(scansUrl(project.id)).field("note", "hi").attach("lockfile", LOCKFILE, "package-lock.json");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Invalid input",
+      details: [{ field: "body", message: "Send files only." }],
+    });
+  });
+
+  it("returns 400 for a broken multipart body", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const res = await alice
+      .post(scansUrl(project.id))
+      .set("Content-Type", "multipart/form-data; boundary=xyz")
+      .send('--xyz\r\nContent-Disposition: form-data; name="lockfile"; filename="package-lock.json"\r\n\r\n{"a":');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: "Invalid input",
+      details: [{ field: "body", message: "The upload was incomplete. Try again." }],
+    });
+  });
+});

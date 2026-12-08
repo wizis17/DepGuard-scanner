@@ -93,5 +93,28 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     expect(await store.get(missing, alice)).toBeNull();
     expect(await store.update(missing, alice, { name: "x" })).toBeNull();
     expect(await store.delete(missing, alice)).toBe(false);
+    expect(await store.addScan(missing, alice, { sourceFileName: "package-lock.json" })).toBeNull();
+  });
+
+  it("queues a PENDING scan on the owner's project", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+
+    const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json" });
+
+    expect(scan).toEqual({
+      id: expect.any(String),
+      status: "PENDING",
+      sourceFileName: "package-lock.json",
+      createdAt: expect.any(Date),
+      completedAt: null,
+    });
+    expect((await store.get(project.id, alice))?.scans).toEqual([scan]);
+  });
+
+  it("never queues a scan on another user's project", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+
+    expect(await store.addScan(project.id, bob, { sourceFileName: "package-lock.json" })).toBeNull();
+    expect(await prisma.scan.count({ where: { projectId: project.id } })).toBe(0);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createProject, deleteProject, getProject, listProjects, updateProject } from './projects'
+import { createProject, deleteProject, getProject, listProjects, startScan, updateProject } from './projects'
 
 const project = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -99,6 +99,55 @@ describe('updateProject', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'shop-api-v2' }),
     })
+  })
+})
+
+describe('startScan', () => {
+  const scan = {
+    id: '22222222-2222-4222-8222-222222222222',
+    status: 'PENDING',
+    sourceFileName: 'package-lock.json',
+    createdAt: '2026-12-08T09:05:00.000Z',
+    completedAt: null,
+  }
+  const lockfile = new File(['{"lockfileVersion":3}'], 'package-lock.json', { type: 'application/json' })
+  const manifest = new File(['{"name":"shop"}'], 'package.json', { type: 'application/json' })
+
+  it('posts the files as multipart form data and returns the queued scan on 202', async () => {
+    const fetchMock = fetchReturning(json(202, { scan }))
+
+    const result = await startScan(project.id, { lockfile, manifest }, fetchMock)
+
+    expect(result).toEqual({ ok: true, value: scan })
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(`/api/projects/${project.id}/scans`)
+    expect(init.method).toBe('POST')
+    // No Content-Type header: the browser must set it, with the multipart boundary.
+    expect(init.headers).toBeUndefined()
+    const form = init.body as FormData
+    expect(form.get('lockfile')).toBe(lockfile)
+    expect(form.get('manifest')).toBe(manifest)
+  })
+
+  it('leaves package.json out when there is none', async () => {
+    const fetchMock = fetchReturning(json(202, { scan }))
+    await startScan(project.id, { lockfile, manifest: null }, fetchMock)
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect([...(init.body as FormData).keys()]).toEqual(['lockfile'])
+  })
+
+  it('returns the per-file messages on 400 and on 413 (file too large)', async () => {
+    const details = [{ field: 'manifest', message: 'This file is over the 5 MB limit.' }]
+    for (const status of [400, 413]) {
+      const result = await startScan(project.id, { lockfile, manifest }, fetchReturning(json(status, { error: 'x', details })))
+      expect(result).toEqual({ ok: false, kind: 'invalid', details })
+    }
+  })
+
+  it('encodes the project id', async () => {
+    const fetchMock = fetchReturning(json(404, { error: 'Not found' }))
+    expect(await startScan('../auth', { lockfile, manifest: null }, fetchMock)).toEqual({ ok: false, kind: 'not-found' })
+    expect(fetchMock.mock.calls[0]?.[0 as never]).toBe('/api/projects/..%2Fauth/scans')
   })
 })
 

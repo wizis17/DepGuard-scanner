@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
-import { invalidInput } from "../../http/invalid-input.js";
+import { invalidInput, sendInvalid, type FieldProblem } from "../../http/invalid-input.js";
+import { MAX_UPLOAD_BYTES, readJsonFile } from "../scan-files/json-file.js";
+import { replyAfterBody } from "../scan-files/reply-after-body.js";
+import { displayFileName, receiveUpload, type UploadedFiles } from "../scan-files/receive-upload.js";
 import { requireAuth } from "../auth/require-auth.js";
 import type { SessionTokens } from "../auth/token.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
@@ -35,6 +38,9 @@ const UpdateBody = z
 /** Guide §15 project endpoints. Every route needs a session; :projectId routes also ownership. */
 export function createProjectsRouter({ store, ownership }: ProjectsOptions, tokens: SessionTokens) {
   const router = Router();
+  // Before requireAuth, so a 401 or 404 to an upload isn't lost to a dropped connection.
+  // Two files of 5 MB plus multipart headers; anything bigger is cut off.
+  router.post("/:projectId/scans", replyAfterBody(2 * MAX_UPLOAD_BYTES + 64 * 1024));
   router.use(requireAuth(tokens));
   const owned = requireOwner(ownership, "project", "projectId");
 
@@ -70,6 +76,35 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
     const deleted = await store.delete(req.params.projectId as string, res.locals.userId!);
     if (!deleted) return void res.status(404).json({ error: "Not found" });
     res.status(204).end();
+  });
+
+  // Upload (tracker 6.2). Ownership is checked before the body is read. Files that fail
+  // the checks get 400/413 and never create a scan (guide §10).
+  router.post("/:projectId/scans", owned, receiveUpload(), async (req, res) => {
+    const files = (req.files ?? {}) as UploadedFiles;
+    const lockfile = files.lockfile?.[0];
+    const manifest = files.manifest?.[0];
+
+    const problems: FieldProblem[] = [];
+    if (!lockfile) {
+      problems.push({ field: "lockfile", message: "Choose your package-lock.json file." });
+    } else {
+      const read = readJsonFile(lockfile);
+      if (!read.ok) problems.push({ field: "lockfile", message: read.message });
+    }
+    if (manifest) {
+      const read = readJsonFile(manifest);
+      if (!read.ok) problems.push({ field: "manifest", message: read.message });
+    }
+    if (problems.length > 0 || !lockfile) return sendInvalid(res, problems);
+
+    // The file contents are not stored. From week 7 (7.1) the parsed files go to the
+    // scanner; until then the scan stays PENDING ("Queued").
+    const scan = await store.addScan(req.params.projectId as string, res.locals.userId!, {
+      sourceFileName: displayFileName(lockfile.originalname),
+    });
+    if (!scan) return void res.status(404).json({ error: "Not found" }); // deleted since the check
+    res.status(202).json({ scan });
   });
 
   return router;

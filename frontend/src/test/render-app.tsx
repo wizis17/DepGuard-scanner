@@ -5,7 +5,7 @@ import App from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 
 /** Renders the whole app at `path`, as main.tsx does but with an in-memory router. */
-export function renderAt(path: string) {
+export function renderAt(path: string, options: Parameters<typeof userEvent.setup>[0] = {}) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
@@ -13,5 +13,5 @@ export function renderAt(path: string) {
       </AuthProvider>
     </MemoryRouter>,
   )
-  return userEvent.setup()
+  return userEvent.setup(options)
 }

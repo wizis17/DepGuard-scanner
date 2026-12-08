@@ -13,8 +13,16 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
 }
 
+/** "3 KB", "212 KB", "7.4 MB": binary units, as file managers show them. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} bytes`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`
+}
+
+/** Labels from guide §10. */
 export const scanStatusLabel: Record<ScanStatus, string> = {
-  PENDING: 'Waiting',
+  PENDING: 'Queued',
   RUNNING: 'Running',
   COMPLETED: 'Completed',
   PARTIAL: 'Partial',

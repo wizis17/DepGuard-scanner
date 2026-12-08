@@ -1,23 +1,9 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { buildTestApp } from "../../test/build-app.js";
+import { aliceAndBob, createProject } from "../../test/signed-in-users.js";
 
 const UNKNOWN_ID = "99999999-9999-4999-8999-999999999999";
-
-/** One app, two signed-in users. */
-async function aliceAndBob() {
-  const built = buildTestApp();
-  const alice = request.agent(built.app);
-  const bob = request.agent(built.app);
-  await alice.post("/api/auth/register").send({ name: "Alice", email: "alice@example.com", password: "alice-password" }).expect(201);
-  await bob.post("/api/auth/register").send({ name: "Bob", email: "bob@example.com", password: "bob-password-1" }).expect(201);
-  return { ...built, alice, bob };
-}
-
-async function createProject(agent: request.Agent, body: object = { name: "shop-api" }) {
-  const res = await agent.post("/api/projects").send(body).expect(201);
-  return res.body.project as { id: string; name: string; description: string | null };
-}
 
 describe("projects require sign-in", () => {
   it.each([

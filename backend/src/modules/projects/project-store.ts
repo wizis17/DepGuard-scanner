@@ -30,6 +30,11 @@ export interface NewProject {
 
 export type ProjectChanges = Partial<NewProject>;
 
+export interface NewScan {
+  /** Name of the uploaded lockfile, shown in the scan history. */
+  sourceFileName: string;
+}
+
 /**
  * Every method takes the signed-in user's id and only ever touches that user's projects,
  * so a mistake in a route can't reach someone else's data (defence in depth behind
@@ -43,4 +48,6 @@ export interface ProjectStore {
   update(id: string, userId: string, changes: ProjectChanges): Promise<ProjectSummary | null>;
   /** Deletes the project and (by cascade) its scans, dependencies, findings and reports. */
   delete(id: string, userId: string): Promise<boolean>;
+  /** Queues a new scan (status PENDING) on the user's project; null if it isn't theirs. */
+  addScan(projectId: string, userId: string, scan: NewScan): Promise<ScanSummary | null>;
 }
