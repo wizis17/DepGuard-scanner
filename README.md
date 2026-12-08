@@ -117,9 +117,29 @@ backend/.env  DATABASE_URL=postgresql://depguard:...@localhost:5433/depguard
 | `npm run db:studio`   | Browse tables in Prisma Studio               |
 | `npm run db:migrate`  | Create/apply a migration after schema edits  |
 | `npm run db:reset`    | Drop everything and re-apply all migrations  |
-| `npm test`            | Run unit tests (no database needed)          |
+| `npm test`            | Run the tests (database tests run only if `TEST_DATABASE_URL` is set) |
+| `npm run db:test:prepare` | Create the `depguard_test` database and apply migrations (once, and after new migrations) |
 
 To use a GUI client (DBeaver, pgAdmin, TablePlus), connect with the settings in the table above.
+
+### Tests that use the database
+
+Most tests need no database. The `*.db.test.ts` files check real SQL queries (for example, that
+one user can never reach another user's project). They use a separate database, `depguard_test`,
+in the same Docker container, so they never touch your development data:
+
+```bash
+cd backend
+# .env needs TEST_DATABASE_URL (copy the line from .env.example)
+npm run db:test:prepare   # creates depguard_test and applies migrations
+npm test                  # now includes the database tests
+```
+
+Without `TEST_DATABASE_URL` those tests are skipped locally. CI always runs them. The database name
+must end in `_test` or `_ci`, or the tests refuse to run.
+
+On Windows, run the tests from `D:\...`, not `d:\...`: with a lower-case drive letter Vitest loads
+itself twice and every test fails with "Cannot read properties of undefined (reading 'config')".
 
 ## Documentation
 
