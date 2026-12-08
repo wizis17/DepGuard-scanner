@@ -17,7 +17,8 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "db:test:prepare": "node scripts/prepare-test-db.mjs"
   },
   "author": "",
   "license": "UNLICENSED",

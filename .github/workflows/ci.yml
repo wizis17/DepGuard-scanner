@@ -39,6 +39,8 @@ jobs:
     env:
       # Throwaway CI database, not a secret.
       DATABASE_URL: postgresql://depguard:ci_password@localhost:5432/depguard_ci?schema=public
+      # The *.db.test.ts tests run against the same throwaway database (migrated below).
+      TEST_DATABASE_URL: postgresql://depguard:ci_password@localhost:5432/depguard_ci?schema=public
       JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
       NODE_ENV: test
 
@@ -60,7 +62,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit tests
+      - name: Tests (unit, and database tests against depguard_ci)
         run: npm test
 
       - name: Build
