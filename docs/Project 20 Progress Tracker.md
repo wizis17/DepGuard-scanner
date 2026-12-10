@@ -1,19 +1,19 @@
 # Project 20 Progress Tracker
 
-Created Nov 6, 2026 · Updated Dec 8, 2026
+Created Nov 6, 2026 · Updated Dec 10, 2026
 
 ## Where the project stands
 
-Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is done and merged (PR #8, 8 Dec): sign-in API (5.1), sessions with protected pages (5.2) and the ownership check (5.3). Week 6 (projects and file upload) is next. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
+Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is done and merged (PR #8, 8 Dec). Week 6 (projects and file upload) was finished early and merged (PR #9, 10 Dec); `main` is tagged `v0.2-auth-upload`. Week 7 has started on `feature/7-lockfile-parser`: uploads now save the lockfile's packages (7.1). About one week ahead of the roadmap. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
 
 | Item | Now |
 | --- | --- |
-| Current week | Week 5 of 16 (7–11 Dec); week 1 started Mon 9 Nov 2026 |
+| Current week | Week 5 of 16 (7–11 Dec) by the calendar; work is on week 7. Week 1 started Mon 9 Nov 2026 |
 | Current phase | Phase 2 — Core build |
-| Current step | 2.2 requirements list (rest of week 5); then week 6: 6.1 project CRUD (API and UI). Catch up on 1.1–1.3, 2.3 |
-| Next milestone | Working login and authorization (week 5), Dec 11, 2026; then tag `v0.2-auth-upload` after week 6 |
+| Current step | 7.2 review direct vs transitive, then 7.3 lockfile v1. Catch up on 1.1–1.3, 2.2, 2.3 |
+| Next milestone | npm lockfile parser connected to uploads (week 7), Dec 25, 2026; then tag `v0.3-detection` after week 10 |
 | Final submission | Week 16, due Feb 26, 2027 |
-| Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job (PR #6, #7); tag `v0.1-design`; sign-in API: register, login, logout, me; sign-in and sign-up pages with route guard and sign-out; ownership check (`feature/5-auth`) |
+| Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job (PR #6, #7); tag `v0.1-design`; sign-in, sessions and ownership check (PR #8); project CRUD, lockfile upload and upload error messages (PR #9); tag `v0.2-auth-upload`; packages saved per scan (`feature/7-lockfile-parser`) |
 | Blockers | Supervisor approval and official report format not yet confirmed (1.1–1.3) |
 | Latest reports | Weekly: [W04](reports/weekly/P20-Weekly-W04-2026-12-04.md), [W03](reports/weekly/P20-Weekly-W03-2026-11-27.md) · Daily: [24 Nov](reports/daily/P20-Daily-2026-11-24.md), [25 Nov](reports/daily/P20-Daily-2026-11-25.md), [26 Nov](reports/daily/P20-Daily-2026-11-26.md), [1 Dec](reports/daily/P20-Daily-2026-12-01.md), [7 Dec](reports/daily/P20-Daily-2026-12-07.md), [8 Dec](reports/daily/P20-Daily-2026-12-08.md) · All: [daily/](reports/daily/), [weekly/](reports/weekly/) |
 
@@ -29,9 +29,9 @@ One row per roadmap week; change Status as work moves and paste the proof (commi
 | 2 | 16–20 Nov | Research and design | Proposal draft and literature review | In progress | Proposal done: `docs/DepGuard Scanner — Project Proposal.pdf` (`ccae893`); requirements list and literature review not yet drafted |
 | 3 | 23–27 Nov | Research and design | Design document (architecture, ERD, UML, workflow) | Done | Guide §5, §9, §10, §15, Appendix A (`fe51f1c`); parser prototype (`4511366`); merged in PR #3 and #4 |
 | 4 | 30 Nov–4 Dec | Research and design | Wireframes, project setup, database migrations | Done | Backend, Prisma migration, Docker, CI: PR #1. Wireframes `421d1f7` (4.1) and frontend + CI job `2c8fde9` (4.2): PR #6. Weekly report W04: PR #7. Tag `v0.1-design` on `613a987`, 2026-12-03 |
-| 5 | 7–11 Dec | Core build | Working login and authorization | Done | Merged in PR #8 (`cd889a6`), 2026-12-08.  Sign-in API with 31 new tests (password 5, token 7, routes 19), commit `4025730`; sign-in/sign-up pages, route guard and sign-out with 33 new frontend tests, `d3992de`, 2026-12-07; ownership check with 23 tests (10 on a real test database), 2026-12-08 (`feature/5-auth`) |
-| 6 | 14–18 Dec | Core build | Project management and file upload | Not started |  |
-| 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | Not started |  |
+| 5 | 7–11 Dec | Core build | Working login and authorization | Done | Merged in PR #8 (`cd889a6`), 2026-12-08. Sign-in API with 31 new tests (password 5, token 7, routes 19), commit `4025730`; sign-in/sign-up pages, route guard and sign-out with 33 new frontend tests, `d3992de`, 2026-12-07; ownership check with 23 tests (10 on a real test database), 2026-12-08 (`feature/5-auth`) |
+| 6 | 14–18 Dec | Core build | Project management and file upload | Done | Done early (8–9 Dec); merged in PR #9 (`24a4a0e`), 2026-12-10; tag `v0.2-auth-upload`. Project CRUD `95459d6` (backend 71 → 97 tests, frontend 42 → 66); upload `8b4f1a4` (backend 142, frontend 89); error messages `368cf39` (backend 199, frontend 125) |
+| 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | In progress | Started early. 7.1 packages saved per scan and `GET /api/scans/:scanId/dependencies`, `6c65028` (backend 212 tests), 2026-12-10 (`feature/7-lockfile-parser`) |
 | 8 | 28 Dec–1 Jan | Core build | Parser edge cases and tests | Not started |  |
 | 9 | 4–8 Jan | Core build | OSV API integration | Not started |  |
 | 10 | 11–15 Jan | Core build | Affected-version matching engine | Not started |  |
@@ -71,11 +71,11 @@ Tick each step when its evidence exists; the first unticked step is your current
 - [x] 5.1 Register and login endpoints with password hashing (bcrypt or argon2) — argon2id, rate-limited, `backend/src/modules/auth`, `feature/5-auth`, 2026-12-07
 - [x] 5.2 Session or JWT handling and protected routes — JWT in `httpOnly` cookie, `requireAuth`, `/me`, `/logout` (backend); React Router, sign-in/sign-up pages (wireframe 02), route guard, sign-out (frontend), `feature/5-auth`, 2026-12-07
 - [x] 5.3 Ownership check middleware for projects, scans, findings, reports — `requireOwner` + Prisma ownership queries, 23 tests incl. 10 against a real test database with two users; reports and dependencies covered through their scan; `feature/5-auth`, 2026-12-08
-- [ ] 6.1 Project CRUD (API and UI)
-- [ ] 6.2 File upload: .json only, 5 MB limit, defensive JSON parse
-- [ ] 6.3 Clear validation error messages for wrong or malformed files
-- [ ] 7.1 Parse lockfile v2/v3 `packages` section (names and exact versions) — mostly done in the 3.4 prototype; connect to upload in week 7
-- [ ] 7.2 Mark direct vs transitive using root dependencies — done in the 3.4 prototype; review in week 7
+- [x] 6.1 Project CRUD (API and UI) — create, list, rename, delete; another user's project gives the same 404; sign-in returns to the page you came from; 26 backend + 24 frontend tests, `95459d6`, 2026-12-08, PR #9
+- [x] 6.2 File upload: .json only, 5 MB limit, defensive JSON parse — `POST /api/projects/:projectId/scans` (multer, in memory, never stored); ownership checked before the body is read; 45 backend + 23 frontend tests, `8b4f1a4`, 2026-12-09, PR #9
+- [x] 6.3 Clear validation error messages for wrong or malformed files — JSON errors with line numbers, wrong file in the wrong box, lockfile v1; browser and server share `test-fixtures/upload-checks.json`; 57 backend + 36 frontend tests, `368cf39`, 2026-12-09, PR #9
+- [x] 7.1 Parse lockfile v2/v3 `packages` section (names and exact versions) — parsed on upload and saved as Dependency rows in the scan's transaction; unreadable entries listed as `skipped`; `GET /api/scans/:scanId/dependencies`; 13 new tests (5 on a real database, one with 10,000 packages), `6c65028`, 2026-12-10
+- [ ] 7.2 Mark direct vs transitive using root dependencies — done in the 3.4 prototype and saved per scan since 7.1; review in week 7
 - [ ] 7.3 Support lockfile v1 `dependencies` tree
 - [ ] 8.1 Unit tests for parser edge cases (scoped names, links, missing versions, dev deps) — covered by the 3.4 prototype tests; extend in week 8
 - [ ] 8.2 Cross-check package.json against lockfile and warn if out of date
@@ -112,8 +112,8 @@ Tick each step when its evidence exists; the first unticked step is your current
 
 The MVP is ready for evaluation when all eleven items below are ticked (guide §19).
 
-- [ ] A user can sign in and manage their own projects
-- [ ] A user can upload valid npm dependency files
+- [x] A user can sign in and manage their own projects
+- [x] A user can upload valid npm dependency files
 - [ ] The parser extracts expected direct and transitive dependencies
 - [ ] The scanner queries OSV successfully and handles API errors
 - [ ] Affected versions are matched correctly against advisory data
