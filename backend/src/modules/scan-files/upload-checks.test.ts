@@ -25,7 +25,9 @@ describe("checkScanFile (test-fixtures/upload-checks.json)", () => {
   it.each(cases.map((c) => [`${c.slot}: ${c.name}`, c] as const))("%s", (_label, c) => {
     const result = checkScanFile(c.slot, { originalname: c.fileName, buffer: Buffer.from(c.text, "utf8") });
     if (c.message === null) {
-      expect(result).toEqual({ ok: true, lockfileVersion: c.lockfileVersion ?? null });
+      // The parsed object comes back too, so the upload route doesn't parse the file twice.
+      const json = JSON.parse(c.text.replace(/^﻿/, ""));
+      expect(result).toEqual({ ok: true, lockfileVersion: c.lockfileVersion ?? null, json });
     } else {
       expect(result).toEqual({ ok: false, message: c.message });
     }
@@ -49,10 +51,12 @@ describe("checkScanFile (test-fixtures/upload-checks.json)", () => {
     expect(checkScanFile("lockfile", { originalname: "package-lock.json", buffer: read("package-lock.json") })).toEqual({
       ok: true,
       lockfileVersion: 3,
+      json: JSON.parse(read("package-lock.json").toString("utf8")),
     });
     expect(checkScanFile("manifest", { originalname: "package.json", buffer: read("package.json") })).toEqual({
       ok: true,
       lockfileVersion: null,
+      json: JSON.parse(read("package.json").toString("utf8")),
     });
   });
 });

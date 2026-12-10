@@ -4,6 +4,7 @@ import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { createAuthRouter, type AuthOptions } from "./modules/auth/auth.routes.js";
 import { createProjectsRouter, type ProjectsOptions } from "./modules/projects/projects.routes.js";
+import { createScansRouter, type ScansOptions } from "./modules/scans/scans.routes.js";
 
 export interface AppOptions {
   corsOrigin: string;
@@ -13,9 +14,11 @@ export interface AppOptions {
   auth: AuthOptions;
   /** Project store and ownership checks. Injected so tests need no real DB. */
   projects: ProjectsOptions;
+  /** Scan store and ownership checks. Injected so tests need no real DB. */
+  scans: ScansOptions;
 }
 
-export function createApp({ corsOrigin, checkDb, auth, projects }: AppOptions) {
+export function createApp({ corsOrigin, checkDb, auth, projects, scans }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -26,6 +29,7 @@ export function createApp({ corsOrigin, checkDb, auth, projects }: AppOptions) {
 
   app.use("/api/auth", createAuthRouter(auth));
   app.use("/api/projects", createProjectsRouter(projects, auth.tokens));
+  app.use("/api/scans", createScansRouter(scans, auth.tokens));
 
   // Liveness: the process is up.
   app.get("/api/health", (_req, res) => {

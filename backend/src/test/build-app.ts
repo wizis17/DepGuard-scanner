@@ -5,7 +5,7 @@ import { createMemoryUserStore } from "./memory-user-store.js";
 
 export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
 
-/** An app wired with in-memory users and projects, so tests need no database. */
+/** An app wired with in-memory users, projects and scans, so tests need no database. */
 export function buildTestApp(overrides: Partial<AppOptions> = {}) {
   const memory = createMemoryUserStore();
   const projects = createMemoryProjectStore();
@@ -20,6 +20,7 @@ export function buildTestApp(overrides: Partial<AppOptions> = {}) {
       registerLimit: 100,
     },
     projects: { store: projects.store, ownership: projects.ownership },
+    scans: { store: projects.scans, ownership: projects.ownership },
     ...overrides,
   };
   return { app: createApp(options), users: memory.users, options };

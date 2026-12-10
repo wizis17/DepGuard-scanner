@@ -87,6 +87,11 @@ export function parseLockfile(text: string): ParsedLockfile {
   }
 
   if (!isObject(json)) throw new LockfileParseError("This file must contain a JSON object, like the files npm writes.");
+  return readLockfile(json);
+}
+
+/** Same as parseLockfile, for a file that has already been parsed as JSON (the upload route). */
+export function readLockfile(json: Record<string, unknown>): ParsedLockfile {
   const shape = checkLockfileShape(json);
   if (!shape.ok) throw new LockfileParseError(shape.message);
   const { packages } = shape;

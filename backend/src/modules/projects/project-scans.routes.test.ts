@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { buildTestApp } from "../../test/build-app.js";
@@ -5,6 +6,8 @@ import { aliceAndBob, createProject } from "../../test/signed-in-users.js";
 
 const UNKNOWN_ID = "99999999-9999-4999-8999-999999999999";
 const LOCKFILE = Buffer.from(JSON.stringify({ name: "shop-api", lockfileVersion: 3, packages: {} }));
+/** Real npm output: 4 packages, 3 of them direct (hand-checked in parser/lockfile.test.ts). */
+const NPM_BASIC = readFileSync(new URL("../../../../test-fixtures/npm-basic/package-lock.json", import.meta.url));
 const MANIFEST = Buffer.from(JSON.stringify({ name: "shop-api", dependencies: {} }));
 const MB = 1024 * 1024;
 
@@ -44,10 +47,53 @@ describe("POST /api/projects/:projectId/scans", () => {
         createdAt: expect.any(String),
         completedAt: null,
       },
+      inventory: { packages: 0, direct: 0, skipped: [] },
     });
     expect(await scansOf(alice, project.id)).toEqual([res.body.scan]);
     const list = await alice.get("/api/projects");
     expect(list.body.projects[0].lastScanAt).toBe(res.body.scan.createdAt);
+  });
+
+  it("reads the lockfile and saves every package with the scan (tracker 7.1)", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", NPM_BASIC, "package-lock.json");
+
+    expect(res.status).toBe(202);
+    expect(res.body.inventory).toEqual({ packages: 4, direct: 3, skipped: [] });
+    const deps = await alice.get(`/api/scans/${res.body.scan.id}/dependencies`).expect(200);
+    const id = expect.stringMatching(/^[0-9a-f-]{36}$/);
+    expect(deps.body).toEqual({
+      dependencies: [
+        { id, name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms" },
+        { id, name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
+        { id, name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
+        { id, name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
+      ],
+    });
+  });
+
+  it("reports lockfile entries it could not read instead of hiding them (guide D8)", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const lockfile = JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        "": { dependencies: { ok: "1.0.0", broken: "*" } },
+        "node_modules/ok": { version: "1.0.0" },
+        "node_modules/broken": { resolved: "https://registry.npmjs.org/broken/-/broken.tgz" },
+      },
+    });
+
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", Buffer.from(lockfile), "package-lock.json");
+
+    expect(res.status).toBe(202);
+    expect(res.body.inventory).toEqual({
+      packages: 1,
+      direct: 1,
+      skipped: [{ path: "node_modules/broken", reason: "missing version" }],
+    });
   });
 
   it("accepts a lockfile together with package.json", async () => {

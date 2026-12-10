@@ -9,6 +9,7 @@ import { requireAuth } from "../auth/require-auth.js";
 import type { SessionTokens } from "../auth/token.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
 import { requireOwner } from "../ownership/require-owner.js";
+import { readLockfile } from "../parser/lockfile.js";
 import type { ProjectChanges, ProjectStore } from "./project-store.js";
 
 export interface ProjectsOptions {
@@ -87,25 +88,36 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
     const manifest = files.manifest?.[0];
 
     const problems: FieldProblem[] = [];
-    if (!lockfile) {
+    const lockfileCheck = lockfile ? checkScanFile("lockfile", lockfile) : undefined;
+    if (!lockfileCheck) {
       problems.push({ field: "lockfile", message: "Choose your package-lock.json file." });
-    } else {
-      const check = checkScanFile("lockfile", lockfile);
-      if (!check.ok) problems.push({ field: "lockfile", message: check.message });
+    } else if (!lockfileCheck.ok) {
+      problems.push({ field: "lockfile", message: lockfileCheck.message });
     }
     if (manifest) {
       const check = checkScanFile("manifest", manifest);
       if (!check.ok) problems.push({ field: "manifest", message: check.message });
     }
-    if (problems.length > 0 || !lockfile) return sendInvalid(res, problems);
+    if (problems.length > 0 || !lockfile || !lockfileCheck?.ok) return sendInvalid(res, problems);
 
-    // The file contents are not stored. From week 7 (7.1) the parsed files go to the
-    // scanner; until then the scan stays PENDING ("Queued").
+    // Tracker 7.1: the packages are read now (the file passed the same shape check, so this
+    // can't fail) and saved with the scan. The file itself is never stored. The scan stays
+    // PENDING ("Queued") until the OSV lookup reads these rows (week 9).
+    const { dependencies, skipped } = readLockfile(lockfileCheck.json);
     const scan = await store.addScan(req.params.projectId as string, res.locals.userId!, {
       sourceFileName: displayFileName(lockfile.originalname),
+      dependencies,
     });
     if (!scan) return void res.status(404).json({ error: "Not found" }); // deleted since the check
-    res.status(202).json({ scan });
+    res.status(202).json({
+      scan,
+      inventory: {
+        packages: dependencies.length,
+        direct: dependencies.filter((dependency) => dependency.isDirect).length,
+        // Entries that can't be checked are reported, never hidden (guide D8).
+        skipped,
+      },
+    });
   });
 
   return router;

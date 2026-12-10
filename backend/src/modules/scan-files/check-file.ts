@@ -3,7 +3,10 @@ import { readJsonFile } from "./json-file.js";
 
 export type Slot = "lockfile" | "manifest";
 
-export type FileCheck = { ok: true; lockfileVersion: number | null } | { ok: false; message: string };
+/** On success the parsed file comes back too, so callers don't parse it a second time. */
+export type FileCheck =
+  | { ok: true; lockfileVersion: number | null; json: Record<string, unknown> }
+  | { ok: false; message: string };
 
 /** package.json is optional, so its problems say how to go on without it (wireframe 4). */
 const WITHOUT_MANIFEST = " Fix it, or remove it to scan the lockfile alone.";
@@ -21,11 +24,13 @@ export function checkScanFile(slot: Slot, file: { originalname: string; buffer: 
 
   if (slot === "lockfile") {
     const shape = checkLockfileShape(read.json);
-    return shape.ok ? { ok: true, lockfileVersion: shape.lockfileVersion } : { ok: false, message: shape.message };
+    return shape.ok
+      ? { ok: true, lockfileVersion: shape.lockfileVersion, json: read.json }
+      : { ok: false, message: shape.message };
   }
 
   if ("lockfileVersion" in read.json) {
     return { ok: false, message: "This is a package-lock.json, not a package.json. Choose package.json here, or remove it." };
   }
-  return { ok: true, lockfileVersion: null };
+  return { ok: true, lockfileVersion: null, json: read.json };
 }
