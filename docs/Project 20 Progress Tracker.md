@@ -4,13 +4,13 @@ Created Nov 6, 2026 · Updated Dec 8, 2026
 
 ## Where the project stands
 
-Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is built: the sign-in API (5.1), sessions with protected pages (5.2) and the ownership check (5.3) are done on `feature/5-auth`; the PR is next. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
+Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is done and merged (PR #8, 8 Dec): sign-in API (5.1), sessions with protected pages (5.2) and the ownership check (5.3). Week 6 (projects and file upload) is next. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
 
 | Item | Now |
 | --- | --- |
 | Current week | Week 5 of 16 (7–11 Dec); week 1 started Mon 9 Nov 2026 |
 | Current phase | Phase 2 — Core build |
-| Current step | Open and merge the week-5 PR (CI green; `cross-spawn` fixed, D18); then week 6 (6.1 projects). Catch up on 1.1–1.3, 2.2, 2.3 |
+| Current step | 2.2 requirements list (rest of week 5); then week 6: 6.1 project CRUD (API and UI). Catch up on 1.1–1.3, 2.3 |
 | Next milestone | Working login and authorization (week 5), Dec 11, 2026; then tag `v0.2-auth-upload` after week 6 |
 | Final submission | Week 16, due Feb 26, 2027 |
 | Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job (PR #6, #7); tag `v0.1-design`; sign-in API: register, login, logout, me; sign-in and sign-up pages with route guard and sign-out; ownership check (`feature/5-auth`) |
@@ -29,7 +29,7 @@ One row per roadmap week; change Status as work moves and paste the proof (commi
 | 2 | 16–20 Nov | Research and design | Proposal draft and literature review | In progress | Proposal done: `docs/DepGuard Scanner — Project Proposal.pdf` (`ccae893`); requirements list and literature review not yet drafted |
 | 3 | 23–27 Nov | Research and design | Design document (architecture, ERD, UML, workflow) | Done | Guide §5, §9, §10, §15, Appendix A (`fe51f1c`); parser prototype (`4511366`); merged in PR #3 and #4 |
 | 4 | 30 Nov–4 Dec | Research and design | Wireframes, project setup, database migrations | Done | Backend, Prisma migration, Docker, CI: PR #1. Wireframes `421d1f7` (4.1) and frontend + CI job `2c8fde9` (4.2): PR #6. Weekly report W04: PR #7. Tag `v0.1-design` on `613a987`, 2026-12-03 |
-| 5 | 7–11 Dec | Core build | Working login and authorization | In progress | Sign-in API with 31 new tests (password 5, token 7, routes 19), commit `4025730`; sign-in/sign-up pages, route guard and sign-out with 33 new frontend tests, `d3992de`, 2026-12-07; ownership check with 23 tests (10 on a real test database), 2026-12-08 (`feature/5-auth`) |
+| 5 | 7–11 Dec | Core build | Working login and authorization | Done | Merged in PR #8 (`cd889a6`), 2026-12-08.  Sign-in API with 31 new tests (password 5, token 7, routes 19), commit `4025730`; sign-in/sign-up pages, route guard and sign-out with 33 new frontend tests, `d3992de`, 2026-12-07; ownership check with 23 tests (10 on a real test database), 2026-12-08 (`feature/5-auth`) |
 | 6 | 14–18 Dec | Core build | Project management and file upload | Not started |  |
 | 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | Not started |  |
 | 8 | 28 Dec–1 Jan | Core build | Parser edge cases and tests | Not started |  |
