@@ -52,6 +52,44 @@ export function TextField({ label, name, type = 'text', autoComplete, value, onC
   )
 }
 
+interface TextAreaFieldProps {
+  /** May contain markup, e.g. a muted "(optional)". */
+  label: ReactNode
+  name: string
+  value: string
+  onChange(value: string): void
+  error?: string
+  rows?: number
+  ref?: Ref<HTMLTextAreaElement>
+}
+
+export function TextAreaField({ label, name, value, onChange, error, rows = 3, ref }: TextAreaFieldProps) {
+  const id = `field-${name}`
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </label>
+      <textarea
+        ref={ref}
+        id={id}
+        name={name}
+        rows={rows}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="resize-y rounded-lg border border-rule bg-surface px-3.5 py-2.5 text-ink outline-offset-0 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger-soft"
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** A problem with the whole form (not one field). Announced by screen readers. */
 export function FormAlert({ title, children }: { title: string; children?: ReactNode }) {
   return (

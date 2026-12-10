@@ -1,0 +1,110 @@
+import type { FieldError } from './auth'
+
+export type ScanStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED'
+
+export interface Project {
+  id: string
+  name: string
+  description: string | null
+  createdAt: string
+  updatedAt: string
+  /** When the newest scan started; null if never scanned. */
+  lastScanAt: string | null
+}
+
+export interface ScanSummary {
+  id: string
+  status: ScanStatus
+  sourceFileName: string
+  createdAt: string
+  completedAt: string | null
+}
+
+export interface ProjectDetail extends Project {
+  /** Newest first. */
+  scans: ScanSummary[]
+}
+
+export interface ProjectInput {
+  name: string
+  description: string
+}
+
+/** Why a request did not work (status codes from guide §15). */
+export type ApiFailure =
+  | { kind: 'invalid'; details: FieldError[] } // 400
+  | { kind: 'signed-out' } // 401: the session expired or was never there
+  | { kind: 'not-found' } // 404: missing, or someone else's (the API doesn't say which)
+  | { kind: 'unavailable' } // network error or anything else
+
+export type ApiResult<T> = { ok: true; value: T } | ({ ok: false } & ApiFailure)
+
+async function request<T>(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit | undefined,
+  pick: (body: Record<string, unknown>) => T,
+): Promise<ApiResult<T>> {
+  let response: Response
+  try {
+    response = await fetchImpl(url, init)
+  } catch {
+    return { ok: false, kind: 'unavailable' }
+  }
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (response.ok) return { ok: true, value: pick(body) }
+  switch (response.status) {
+    case 400:
+    case 413: // file too large: same shape, the details say which file
+      return { ok: false, kind: 'invalid', details: (body.details as FieldError[] | undefined) ?? [] }
+    case 401:
+      return { ok: false, kind: 'signed-out' }
+    case 404:
+      return { ok: false, kind: 'not-found' }
+    default:
+      return { ok: false, kind: 'unavailable' }
+  }
+}
+
+const sendJson = (method: string, body: object): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+// Ids come from the URL; encoding keeps a crafted id from changing the request path.
+const projectUrl = (id: string) => `/api/projects/${encodeURIComponent(id)}`
+
+export function listProjects(fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, '/api/projects', undefined, (body) => body.projects as Project[])
+}
+
+export function createProject(input: ProjectInput, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, '/api/projects', sendJson('POST', input), (body) => body.project as Project)
+}
+
+export function getProject(id: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, projectUrl(id), undefined, (body) => body.project as ProjectDetail)
+}
+
+export function updateProject(id: string, changes: Partial<ProjectInput>, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, projectUrl(id), sendJson('PATCH', changes), (body) => body.project as Project)
+}
+
+export interface ScanFiles {
+  lockfile: File
+  manifest: File | null
+}
+
+/** Uploads package-lock.json (and package.json if given); 202 means the scan is queued. */
+export function startScan(projectId: string, { lockfile, manifest }: ScanFiles, fetchImpl: typeof fetch = fetch) {
+  const form = new FormData()
+  form.append('lockfile', lockfile)
+  if (manifest) form.append('manifest', manifest)
+  // No Content-Type: the browser adds multipart/form-data with the boundary.
+  return request(fetchImpl, `${projectUrl(projectId)}/scans`, { method: 'POST', body: form }, (body) => body.scan as ScanSummary)
+}
+
+export function deleteProject(id: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, projectUrl(id), { method: 'DELETE' }, () => null)
+}

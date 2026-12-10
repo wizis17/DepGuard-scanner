@@ -89,12 +89,13 @@ describe("parseLockfile — direct vs transitive", () => {
 
 describe("parseLockfile — invalid input", () => {
   it.each([
-    ["text that is not JSON", "{ not json", /not valid JSON/],
-    ["a JSON array", "[]", /not a package-lock\.json/],
-    ["JSON null", "null", /not a package-lock\.json/],
-    ["a package.json (no lockfileVersion)", JSON.stringify({ name: "app", dependencies: {} }), /not a package-lock\.json/],
-    ["a lockfile whose packages is not an object", lock(["node_modules/x"] as unknown as Record<string, unknown>), /not a package-lock\.json/],
-    ["lockfile v1 (no packages section)", JSON.stringify({ lockfileVersion: 1, dependencies: { a: { version: "1.0.0" } } }), /lockfileVersion 1/],
+    ["text that is not JSON", "{ not json", "This file isn't valid JSON."],
+    ["a JSON array", "[]", "This file must contain a JSON object, like the files npm writes."],
+    ["JSON null", "null", "This file must contain a JSON object, like the files npm writes."],
+    ["a package.json (no lockfileVersion)", JSON.stringify({ name: "app", dependencies: {} }), "This is a package.json, not a package-lock.json."],
+    ["another JSON file", JSON.stringify({ compilerOptions: {} }), "This isn't a package-lock.json (no lockfileVersion field)."],
+    ["a lockfile whose packages is not an object", lock(["node_modules/x"] as unknown as Record<string, unknown>), 'no "packages" section'],
+    ["lockfile v1 (no packages section)", JSON.stringify({ lockfileVersion: 1, dependencies: { a: { version: "1.0.0" } } }), "Lockfile version 1 isn't supported yet."],
   ])("rejects %s with a LockfileParseError", (_label, text, message) => {
     expect(() => parseLockfile(text)).toThrow(LockfileParseError);
     expect(() => parseLockfile(text)).toThrow(message);

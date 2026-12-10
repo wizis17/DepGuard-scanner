@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
+import { invalidInput } from "../../http/invalid-input.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { requireAuth } from "./require-auth.js";
 import { clearSessionCookie, setSessionCookie } from "./session-cookie.js";
@@ -45,16 +46,6 @@ function limiter(limit: number, skipSuccessfulRequests: boolean) {
     legacyHeaders: false,
     message: { error: "Too many attempts. Try again in 15 minutes." },
   });
-}
-
-/** Sends 400 in the guide §15 format, with the first problem for each invalid field. */
-function invalidInput(res: Response, error: z.ZodError) {
-  const details: { field: string; message: string }[] = [];
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "body");
-    if (!details.some((d) => d.field === field)) details.push({ field, message: issue.message });
-  }
-  res.status(400).json({ error: "Invalid input", details });
 }
 
 export function createAuthRouter({ users, tokens, secureCookies, loginLimit, registerLimit }: AuthOptions) {

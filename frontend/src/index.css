@@ -109,6 +109,11 @@
     font-stretch: 87.5%;
   }
 
+  /* Martian Mono is large for its size; scale inline code to sit with the text around it. */
+  code {
+    font-size: 0.85em;
+  }
+
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;

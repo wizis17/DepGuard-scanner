@@ -1,22 +1,68 @@
 import { vi } from 'vitest'
+import { checkChosenFile, type Slot } from '../scan-files'
 
 interface Account {
   user: { id: string; name: string; email: string }
   password: string
 }
 
-type Handler = (body: Record<string, string>) => Response | 'network-error'
+interface FakeScan {
+  id: string
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED'
+  sourceFileName: string
+  createdAt: string
+  completedAt: string | null
+}
+
+interface FakeProject {
+  id: string
+  ownerId: string
+  name: string
+  description: string | null
+  createdAt: string
+  updatedAt: string
+  scans: FakeScan[]
+}
+
+interface SeedProject {
+  name: string
+  description?: string | null
+  scans?: Omit<FakeScan, 'id'>[]
+}
+
+/** A JSON body, or the entries of a FormData body (files as File objects). */
+type Body = Record<string, unknown>
+type Answer = Response | 'network-error'
+type Handler = (body: Body, params: Record<string, string>) => Answer | Promise<Answer>
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+/** The backend's per-file checks; test-fixtures/upload-checks.json keeps the two identical. */
+async function fileProblem(slot: Slot, file: File): Promise<string | null> {
+  const result = await checkChosenFile(slot, file)
+  return result.ok ? null : result.message
+}
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+const signInRequired = () => json(401, { error: 'Sign in required' })
+const notFound = () => json(404, { error: 'Not found' })
+
+/** UUID-shaped ids, predictable in tests. */
+function makeIds() {
+  let n = 0
+  return () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
+}
+
 /**
- * Replaces `fetch` with a tiny in-memory version of the auth API (same status codes and
- * bodies as backend/src/modules/auth). `override('POST /api/auth/login', ...)` forces a
- * specific answer, e.g. a 429 or a network error.
+ * Replaces `fetch` with a tiny in-memory version of the API (same status codes and bodies as
+ * the backend). `override('POST /api/auth/login', ...)` forces a specific answer, e.g. a 429 or
+ * a network error. Projects passed in `projects` belong to the signed-in test user.
  */
-export function fakeServer({ signedIn = false } = {}) {
+export function fakeServer({ signedIn = false, projects: seed = [] as SeedProject[] } = {}) {
+  const nextId = makeIds()
   const kavtheng: Account = {
     user: { id: 'u1', name: 'Tang KavTheng', email: 'kavtheng@example.com' },
     password: 'correct-horse-1',
@@ -26,39 +72,162 @@ export function fakeServer({ signedIn = false } = {}) {
   const overrides = new Map<string, Handler>()
   const requests: string[] = []
 
+  const projects = new Map<string, FakeProject>()
+  seed.forEach((p, i) => {
+    const at = new Date(Date.UTC(2026, 11, 1 + i)).toISOString()
+    const id = nextId()
+    projects.set(id, {
+      id,
+      ownerId: kavtheng.user.id,
+      name: p.name,
+      description: p.description ?? null,
+      createdAt: at,
+      updatedAt: at,
+      scans: (p.scans ?? []).map((s) => ({ ...s, id: nextId() })),
+    })
+  })
+
+  const summary = ({ ownerId: _owner, scans, ...p }: FakeProject) => ({ ...p, lastScanAt: scans[0]?.createdAt ?? null })
+  const mine = (id: string) => {
+    const project = projects.get(id)
+    return project && session && project.ownerId === session.id ? project : undefined
+  }
+  const cleanDescription = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+  const nameError = (name: unknown) =>
+    typeof name !== 'string' || !name.trim() ? { field: 'name', message: 'Enter a project name' } : null
+
   const routes: Record<string, Handler> = {
     'GET /api/health': () => json(200, { status: 'ok' }),
     'GET /api/health/db': () => json(200, { status: 'ok', database: 'connected' }),
-    'GET /api/auth/me': () => (session ? json(200, { user: session }) : json(401, { error: 'Sign in required' })),
+
+    'GET /api/auth/me': () => (session ? json(200, { user: session }) : signInRequired()),
     'POST /api/auth/login': ({ email, password }) => {
-      const account = accounts.get(email?.trim().toLowerCase() ?? '')
+      const account = accounts.get(String(email ?? '').trim().toLowerCase())
       if (!account || account.password !== password) return json(401, { error: 'Incorrect email or password' })
       session = account.user
       return json(200, { user: session })
     },
     'POST /api/auth/register': ({ name, email, password }) => {
-      const key = email.trim().toLowerCase()
+      const key = String(email).trim().toLowerCase()
       if (accounts.has(key)) return json(409, { error: 'An account with this email already exists' })
-      const account = { user: { id: `u${accounts.size + 1}`, name: name.trim(), email: key }, password }
+      const account = { user: { id: `u${accounts.size + 1}`, name: String(name).trim(), email: key }, password: String(password) }
       accounts.set(key, account)
       session = account.user
       return json(201, { user: session })
     },
     'POST /api/auth/logout': () => {
-      if (!session) return json(401, { error: 'Sign in required' })
+      if (!session) return signInRequired()
       session = null
       return new Response(null, { status: 204 })
     },
+
+    'GET /api/projects': () => {
+      if (!session) return signInRequired()
+      const list = [...projects.values()]
+        .filter((p) => p.ownerId === session!.id)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      return json(200, { projects: list.map(summary) })
+    },
+    'POST /api/projects': ({ name, description }) => {
+      if (!session) return signInRequired()
+      const error = nameError(name)
+      if (error) return json(400, { error: 'Invalid input', details: [error] })
+      const now = new Date().toISOString()
+      const project: FakeProject = {
+        id: nextId(),
+        ownerId: session.id,
+        name: String(name).trim(),
+        description: cleanDescription(description),
+        createdAt: now,
+        updatedAt: now,
+        scans: [],
+      }
+      projects.set(project.id, project)
+      return json(201, { project: summary(project) })
+    },
+    'GET /api/projects/:id': (_body, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      return project ? json(200, { project: { ...summary(project), scans: project.scans } }) : notFound()
+    },
+    'PATCH /api/projects/:id': (body, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      if (!project) return notFound()
+      if ('name' in body) {
+        const error = nameError(body.name)
+        if (error) return json(400, { error: 'Invalid input', details: [error] })
+        project.name = String(body.name).trim()
+      }
+      if ('description' in body) project.description = cleanDescription(body.description)
+      project.updatedAt = new Date().toISOString()
+      return json(200, { project: summary(project) })
+    },
+    'DELETE /api/projects/:id': (_body, { id }) => {
+      if (!session) return signInRequired()
+      if (!mine(id!)) return notFound()
+      projects.delete(id!)
+      return new Response(null, { status: 204 })
+    },
+    'POST /api/projects/:id/scans': async ({ lockfile, manifest }, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      if (!project) return notFound()
+      const files = Object.entries({ lockfile, manifest }).filter((entry): entry is [string, File] => entry[1] instanceof File)
+      const tooBig = files.find(([, file]) => file.size > MAX_UPLOAD_BYTES)
+      if (tooBig) {
+        return json(413, { error: 'File too large', details: [{ field: tooBig[0], message: 'This file is over the 5 MB limit.' }] })
+      }
+      const details = []
+      if (!(lockfile instanceof File)) details.push({ field: 'lockfile', message: 'Choose your package-lock.json file.' })
+      for (const [field, file] of files) {
+        const message = await fileProblem(field as Slot, file)
+        if (message) details.push({ field, message })
+      }
+      if (details.length) return json(400, { error: 'Invalid input', details })
+      const scan: FakeScan = {
+        id: nextId(),
+        status: 'PENDING',
+        sourceFileName: (lockfile as File).name,
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+      }
+      project.scans.unshift(scan)
+      return json(202, { scan })
+    },
+  }
+
+  /** Finds the handler for "METHOD /path", matching `:id` segments. */
+  function match(method: string, path: string): { key: string; params: Record<string, string> } | undefined {
+    for (const key of [...overrides.keys(), ...Object.keys(routes)]) {
+      const [m, pattern] = key.split(' ') as [string, string]
+      if (m !== method) continue
+      const want = pattern.split('/')
+      const got = path.split('/')
+      if (want.length !== got.length) continue
+      const params: Record<string, string> = {}
+      if (want.every((part, i) => (part.startsWith(':') ? ((params[part.slice(1)] = decodeURIComponent(got[i]!)), true) : part === got[i]))) {
+        return { key, params }
+      }
+    }
+    return undefined
   }
 
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const route = `${init?.method ?? 'GET'} ${String(input)}`
-      requests.push(route)
-      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, string>) : {}
-      const handler = overrides.get(route) ?? routes[route]
-      const answer = handler ? handler(body) : json(404, { error: 'Not found' })
+      const method = init?.method ?? 'GET'
+      const path = String(input)
+      requests.push(`${method} ${path}`)
+      const body: Body =
+        typeof init?.body === 'string'
+          ? (JSON.parse(init.body) as Body)
+          : init?.body instanceof FormData
+            ? Object.fromEntries(init.body.entries())
+            : {}
+      const found = match(method, path)
+      const handler = found && (overrides.get(found.key) ?? routes[found.key])
+      const answer = handler ? await handler(body, found.params) : notFound()
       if (answer === 'network-error') throw new TypeError('Failed to fetch')
       return answer
     }),
@@ -70,8 +239,21 @@ export function fakeServer({ signedIn = false } = {}) {
     override(route: string, handler: Handler) {
       overrides.set(route, handler)
     },
+    /** The session cookie stops working (expired), as if a day had passed. */
+    expireSession() {
+      session = null
+    },
     get session() {
       return session
+    },
+    projectNames() {
+      return [...projects.values()].map((p) => p.name)
+    },
+    projectIds() {
+      return [...projects.keys()]
+    },
+    scanFileNames(projectId: string) {
+      return projects.get(projectId)?.scans.map((s) => s.sourceFileName) ?? []
     },
   }
 }

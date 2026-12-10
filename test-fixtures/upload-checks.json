@@ -1,0 +1,198 @@
+{
+  "about": "Upload checks (tracker 6.2, 6.3). The backend (backend/src/modules/scan-files) and the browser (frontend/src/scan-files.ts) must give exactly these messages; both test suites run every case. Size limits and non-UTF-8 bytes are tested separately because they can't be written as JSON text.",
+  "cases": [
+    {
+      "name": "a valid lockfile v3",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"name\":\"shop-api\",\"lockfileVersion\":3,\"requires\":true,\"packages\":{\"\":{\"name\":\"shop-api\"}}}",
+      "message": null,
+      "lockfileVersion": 3
+    },
+    {
+      "name": "a valid lockfile v2",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\":2,\"packages\":{},\"dependencies\":{}}",
+      "message": null,
+      "lockfileVersion": 2
+    },
+    {
+      "name": "a lockfile with a byte order mark (Windows editors add one)",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "\ufeff{\"lockfileVersion\":3,\"packages\":{}}",
+      "message": null,
+      "lockfileVersion": 3
+    },
+    {
+      "name": "an upper-case .JSON extension",
+      "slot": "lockfile",
+      "fileName": "PACKAGE-LOCK.JSON",
+      "text": "{\"lockfileVersion\":3,\"packages\":{}}",
+      "message": null,
+      "lockfileVersion": 3
+    },
+    {
+      "name": "a file that is not .json",
+      "slot": "lockfile",
+      "fileName": "package-lock.json.txt",
+      "text": "{\"lockfileVersion\":3,\"packages\":{}}",
+      "message": "Only .json files can be uploaded."
+    },
+    {
+      "name": "an empty file",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "  \n",
+      "message": "This file is empty."
+    },
+    {
+      "name": "a trailing comma",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\n  \"name\": \"shop-api\",\n  \"lockfileVersion\": 3,\n}\n",
+      "message": "This file isn't valid JSON (line 4: unexpected \"}\")."
+    },
+    {
+      "name": "a missing comma",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\n  \"a\": 1\n  \"b\": 2\n}",
+      "message": "This file isn't valid JSON (line 3: unexpected '\"')."
+    },
+    {
+      "name": "a file cut off part-way",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\n  \"name\": \"shop-api\",\n  \"packages\": {",
+      "message": "This file isn't valid JSON (line 3: the file ends too soon)."
+    },
+    {
+      "name": "JavaScript instead of JSON",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "module.exports = {}",
+      "message": "This file isn't valid JSON (line 1: unexpected \"m\")."
+    },
+    {
+      "name": "a misspelt true",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"requires\": tru}",
+      "message": "This file isn't valid JSON (line 1: unexpected \"}\")."
+    },
+    {
+      "name": "a line break inside a string",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\n\"name\": \"shop\napi\"}",
+      "message": "This file isn't valid JSON (line 2: unexpected line break)."
+    },
+    {
+      "name": "an unknown escape in a string",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"path\": \"C:\\q\"}",
+      "message": "This file isn't valid JSON (line 1: unexpected \"q\")."
+    },
+    {
+      "name": "a number with a leading zero",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\": 03}",
+      "message": "This file isn't valid JSON (line 1: unexpected \"3\")."
+    },
+    {
+      "name": "two JSON documents",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{}\n{}",
+      "message": "This file isn't valid JSON (line 2: unexpected \"{\")."
+    },
+    {
+      "name": "a JSON array",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "[]",
+      "message": "This file must contain a JSON object, like the files npm writes."
+    },
+    {
+      "name": "package.json chosen as the lockfile",
+      "slot": "lockfile",
+      "fileName": "package.json",
+      "text": "{\"name\":\"shop-api\",\"version\":\"1.0.0\",\"dependencies\":{\"express\":\"^5.0.0\"}}",
+      "message": "This is a package.json, not a package-lock.json. Choose package-lock.json here."
+    },
+    {
+      "name": "some other JSON file",
+      "slot": "lockfile",
+      "fileName": "tsconfig.json",
+      "text": "{\"compilerOptions\":{\"strict\":true}}",
+      "message": "This isn't a package-lock.json (no lockfileVersion field)."
+    },
+    {
+      "name": "lockfileVersion written as a string",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\":\"3\",\"packages\":{}}",
+      "message": "This isn't a package-lock.json (no lockfileVersion field)."
+    },
+    {
+      "name": "a lockfile v1",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"name\":\"old-app\",\"lockfileVersion\":1,\"requires\":true,\"dependencies\":{}}",
+      "message": "Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it."
+    },
+    {
+      "name": "a lockfile without a packages section",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\":3}",
+      "message": "This isn't a valid package-lock.json (no \"packages\" section)."
+    },
+    {
+      "name": "a valid package.json",
+      "slot": "manifest",
+      "fileName": "package.json",
+      "text": "{\"name\":\"shop-api\",\"dependencies\":{\"express\":\"^5.0.0\"}}",
+      "message": null
+    },
+    {
+      "name": "a package.json with a JSON error",
+      "slot": "manifest",
+      "fileName": "package.json",
+      "text": "{\"name\": \"shop\",}",
+      "message": "This file isn't valid JSON (line 1: unexpected \"}\"). Fix it, or remove it to scan the lockfile alone."
+    },
+    {
+      "name": "an empty package.json",
+      "slot": "manifest",
+      "fileName": "package.json",
+      "text": "",
+      "message": "This file is empty. Fix it, or remove it to scan the lockfile alone."
+    },
+    {
+      "name": "a package.json that is an array",
+      "slot": "manifest",
+      "fileName": "package.json",
+      "text": "[\"express\"]",
+      "message": "This file must contain a JSON object, like the files npm writes. Fix it, or remove it to scan the lockfile alone."
+    },
+    {
+      "name": "the lockfile chosen as package.json",
+      "slot": "manifest",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\":3,\"packages\":{}}",
+      "message": "This is a package-lock.json, not a package.json. Choose package.json here, or remove it."
+    },
+    {
+      "name": "a package.json that is not .json",
+      "slot": "manifest",
+      "fileName": "package.txt",
+      "text": "{}",
+      "message": "Only .json files can be uploaded."
+    }
+  ]
+}

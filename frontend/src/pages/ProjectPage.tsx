@@ -1,0 +1,233 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import {
+  deleteProject,
+  getProject,
+  updateProject,
+  type ApiFailure,
+  type ProjectDetail,
+  type ProjectInput,
+} from '../api/projects'
+import { useAuth } from '../auth/auth-context'
+import { dangerButton, secondaryButton } from '../components/button-styles'
+import { FormAlert } from '../components/form'
+import { ProjectForm } from '../components/ProjectForm'
+import { ScanUpload } from '../components/ScanUpload'
+import { formatDateTime, scanStatusLabel } from '../format'
+import { linkClass } from './AuthCard'
+
+type Load =
+  | { status: 'loading' }
+  | { status: 'not-found' }
+  | { status: 'failed' }
+  | { status: 'ready'; project: ProjectDetail }
+
+type Mode = 'view' | 'edit' | 'confirm-delete'
+
+/** /projects/:projectId — the project, upload, its scans, edit and delete (wireframe 4). */
+export function ProjectPage() {
+  const { projectId = '' } = useParams()
+  const { sessionEnded } = useAuth()
+  const navigate = useNavigate()
+  const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [mode, setMode] = useState<Mode>('view')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
+
+  const fetchProject = useCallback(async (): Promise<Load> => {
+    const result = await getProject(projectId)
+    if (result.ok) return { status: 'ready', project: result.value }
+    if (result.kind === 'signed-out') sessionEnded()
+    return result.kind === 'not-found' ? { status: 'not-found' } : { status: 'failed' }
+  }, [projectId, sessionEnded])
+
+  useEffect(() => {
+    let current = true
+    void fetchProject().then((next) => {
+      if (current) setLoad(next)
+    })
+    return () => {
+      current = false
+    }
+  }, [fetchProject])
+
+  if (load.status === 'loading') {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <p role="status" className="text-muted">
+          Loading project…
+        </p>
+      </main>
+    )
+  }
+
+  if (load.status === 'not-found') {
+    return (
+      <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
+        <h1 className="text-2xl font-extrabold tracking-tight">Project not found</h1>
+        <p className="text-muted">It may have been deleted, or the link is wrong.</p>
+        <Link to="/projects" className={linkClass}>
+          Back to projects
+        </Link>
+      </main>
+    )
+  }
+
+  if (load.status === 'failed') {
+    return (
+      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+        <FormAlert title="Can't load this project.">Check your connection and try again.</FormAlert>
+        <div>
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => {
+              setLoad({ status: 'loading' })
+              void fetchProject().then(setLoad)
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    )
+  }
+
+  const { project } = load
+
+  async function save(values: ProjectInput): Promise<ApiFailure | null> {
+    const result = await updateProject(project.id, values)
+    if (result.ok) {
+      setLoad({ status: 'ready', project: { ...project, ...result.value } })
+      setMode('view')
+      return null
+    }
+    if (result.kind === 'signed-out') sessionEnded()
+    return result
+  }
+
+  async function confirmDelete() {
+    setDeleting(true)
+    setDeleteFailed(false)
+    const result = await deleteProject(project.id)
+    // not-found: it is already gone, which is what the user wanted.
+    if (result.ok || result.kind === 'not-found') return navigate('/projects', { replace: true })
+    if (result.kind === 'signed-out') return sessionEnded()
+    setDeleting(false)
+    setDeleteFailed(true)
+  }
+
+  return (
+    <main className="mx-auto grid max-w-3xl gap-8 px-4 py-8 sm:px-6">
+      <div className="grid gap-4">
+        <nav aria-label="Breadcrumb" className="text-sm text-muted">
+          <Link to="/projects" className="hover:text-ink hover:underline">
+            Projects
+          </Link>
+          <span aria-hidden="true"> / </span>
+          <span aria-current="page" className="font-semibold text-ink">
+            {project.name}
+          </span>
+        </nav>
+
+        {mode === 'edit' ? (
+          <section aria-labelledby="edit-title" className="rounded-xl border border-rule bg-surface p-5 sm:p-6">
+            <h1 id="edit-title" className="mb-4 text-lg font-bold">
+              Edit project
+            </h1>
+            <ProjectForm
+              initial={{ name: project.name, description: project.description ?? '' }}
+              submitLabel="Save changes"
+              busyLabel="Saving…"
+              onSubmit={save}
+            >
+              <button type="button" className={secondaryButton} onClick={() => setMode('view')}>
+                Cancel
+              </button>
+            </ProjectForm>
+          </section>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-3xl font-extrabold tracking-tight break-words">{project.name}</h1>
+              <p className={`mt-1 ${project.description ? 'text-muted' : 'text-muted italic'}`}>
+                {project.description ?? 'No description'}
+              </p>
+            </div>
+            {mode === 'view' && (
+              <div className="flex gap-2">
+                <button type="button" className={secondaryButton} onClick={() => setMode('edit')}>
+                  Edit
+                </button>
+                <button type="button" className={secondaryButton} onClick={() => setMode('confirm-delete')}>
+                  Delete project
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {mode === 'confirm-delete' && (
+          <div
+            role="group"
+            aria-labelledby="delete-title"
+            className="grid gap-3 rounded-xl border border-danger/40 bg-danger-soft p-5"
+          >
+            <h2 id="delete-title" className="font-bold">
+              Delete {project.name}?
+            </h2>
+            <p className="text-sm">
+              Its scans, findings and reports are deleted too. This can't be undone.
+            </p>
+            {deleteFailed && <FormAlert title="Can't reach DepGuard.">Nothing was deleted. Try again.</FormAlert>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={dangerButton} disabled={deleting} onClick={confirmDelete}>
+                {deleting ? 'Deleting…' : 'Delete project'}
+              </button>
+              <button type="button" className={secondaryButton} disabled={deleting} onClick={() => setMode('view')}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <ScanUpload
+        projectId={project.id}
+        onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
+        onSignedOut={sessionEnded}
+        onProjectGone={() => setLoad({ status: 'not-found' })}
+      />
+
+      <section aria-labelledby="scans-title" className="overflow-hidden rounded-xl border border-rule bg-surface">
+        <h2 id="scans-title" className="border-b border-rule px-5 py-3.5 font-bold">
+          Recent scans
+        </h2>
+        {project.scans.length === 0 ? (
+          <p className="px-5 py-4 text-muted">No scans yet.</p>
+        ) : (
+          <ul aria-labelledby="scans-title">
+            {project.scans.map((scan) => (
+              <li
+                key={scan.id}
+                className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
+              >
+                <span className="grid min-w-0">
+                  <span>{formatDateTime(scan.createdAt)}</span>
+                  <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${
+                    scan.status === 'COMPLETED' ? 'border-ok/40 text-ok' : 'border-rule text-muted'
+                  }`}
+                >
+                  {scanStatusLabel[scan.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  )
+}
