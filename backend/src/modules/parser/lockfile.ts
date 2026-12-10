@@ -96,13 +96,7 @@ export function readLockfile(json: Record<string, unknown>): ParsedLockfile {
   if (!shape.ok) throw new LockfileParseError(shape.message);
   const { packages } = shape;
 
-  const root: PackageEntry = isObject(packages[""]) ? packages[""] : {};
-  const directNames = new Set([
-    ...keysOf(root.dependencies),
-    ...keysOf(root.devDependencies),
-    ...keysOf(root.optionalDependencies),
-    ...keysOf(root.peerDependencies),
-  ]);
+  const directPaths = findDirectPaths(packages);
 
   const dependencies: LockfileDependency[] = [];
   const skipped: SkippedEntry[] = [];
@@ -125,10 +119,50 @@ export function readLockfile(json: Record<string, unknown>): ParsedLockfile {
     dependencies.push({
       name: typeof entry.name === "string" ? entry.name : installName,
       version: entry.version,
-      isDirect: path === NODE_MODULES + installName && directNames.has(installName),
+      isDirect: directPaths.has(path),
       isDev: entry.dev === true,
       path,
     });
   }
   return { dependencies, skipped };
+}
+
+/**
+ * Tracker 7.2. A package is direct when the user's own code declares it. "Own code" is every
+ * lockfile key outside node_modules: the root (""), workspaces ("packages/web") and folders
+ * linked with file: ("../shared"). Each declared name is looked up the way Node does it, so the
+ * copy that folder really uses is the one marked direct, not every copy with that name.
+ */
+function findDirectPaths(packages: Record<string, unknown>): Set<string> {
+  const direct = new Set<string>();
+  for (const [folder, value] of Object.entries(packages)) {
+    if (folder.includes(NODE_MODULES) || !isObject(value)) continue;
+    const entry: PackageEntry = value;
+    const declared = [
+      ...keysOf(entry.dependencies),
+      ...keysOf(entry.devDependencies),
+      ...keysOf(entry.optionalDependencies),
+      ...keysOf(entry.peerDependencies),
+    ];
+    for (const name of declared) {
+      const found = resolveFrom(packages, folder, name);
+      if (found !== undefined) direct.add(found);
+    }
+  }
+  return direct;
+}
+
+/**
+ * The lockfile key Node would load `name` from when required in `folder`: the folder's own
+ * node_modules, then each parent folder's, up to the project root. A folder outside the project
+ * ("../shared") stops at "..": the project's node_modules is not one of its parents.
+ */
+function resolveFrom(packages: Record<string, unknown>, folder: string, name: string): string | undefined {
+  let dir = folder;
+  for (;;) {
+    const key = (dir === "" ? "" : `${dir}/`) + NODE_MODULES + name;
+    if (Object.hasOwn(packages, key)) return key;
+    if (dir === "" || dir.split("/").every((part) => part === "..")) return undefined;
+    dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
+  }
 }

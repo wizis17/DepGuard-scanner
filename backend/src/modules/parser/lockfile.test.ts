@@ -114,6 +114,80 @@ describe("parseLockfile — invalid input", () => {
   });
 });
 
+describe("parseLockfile — direct dependencies of workspaces and linked folders (tracker 7.2)", () => {
+  it("marks a workspace's dependency as direct, also when npm hoists it to the root", () => {
+    const { dependencies: deps } = parseLockfile(
+      lock({
+        "": { workspaces: ["packages/*"] },
+        "node_modules/api": { resolved: "packages/api", link: true },
+        "node_modules/lodash": { version: "4.17.20" },
+        "packages/api": { name: "api", version: "1.0.0", dependencies: { lodash: "4.17.20" } },
+      }),
+    );
+
+    expect(deps.map((d) => [d.path, d.isDirect])).toEqual([["node_modules/lodash", true]]);
+  });
+
+  it("follows Node's lookup: the workspace's own copy is direct, a hoisted copy of the same name is not", () => {
+    const { dependencies: deps } = parseLockfile(
+      lock({
+        "": { workspaces: ["packages/*"], dependencies: { debug: "2.6.9" } },
+        "node_modules/debug": { version: "2.6.9", dependencies: { ms: "2.0.0" } },
+        "node_modules/ms": { version: "2.0.0" },
+        "packages/web": { name: "web", version: "1.0.0", dependencies: { ms: "2.1.3" } },
+        "packages/web/node_modules/ms": { version: "2.1.3" },
+      }),
+    );
+
+    expect(deps.map((d) => [d.path, d.isDirect])).toEqual([
+      ["node_modules/debug", true],
+      ["node_modules/ms", false],
+      ["packages/web/node_modules/ms", true],
+    ]);
+  });
+
+  it("counts a workspace's devDependencies, optionalDependencies and peerDependencies as direct", () => {
+    const { dependencies: deps } = parseLockfile(
+      lock({
+        "": { workspaces: ["packages/*"] },
+        "node_modules/vitest": { version: "4.0.0", dev: true },
+        "node_modules/fsevents": { version: "2.3.3", optional: true },
+        "node_modules/react": { version: "19.0.0", peer: true },
+        "packages/ui": {
+          version: "1.0.0",
+          devDependencies: { vitest: "^4.0.0" },
+          optionalDependencies: { fsevents: "2.3.3" },
+          peerDependencies: { react: "^19.0.0" },
+        },
+      }),
+    );
+
+    expect(deps.map((d) => [d.name, d.isDirect])).toEqual([
+      ["vitest", true],
+      ["fsevents", true],
+      ["react", true],
+    ]);
+  });
+
+  it("does not look in the project's node_modules for a folder outside the project (file: link)", () => {
+    // Node resolves from ../shared upwards (../shared/node_modules, ../node_modules), never into ./node_modules.
+    const { dependencies: deps } = parseLockfile(
+      lock({
+        "": { dependencies: { shared: "file:../shared" } },
+        "node_modules/shared": { resolved: "../shared", link: true },
+        "node_modules/chalk": { version: "5.0.0" },
+        "../shared": { version: "1.0.0", dependencies: { chalk: "^5.0.0", semver: "^7.0.0" } },
+        "../shared/node_modules/semver": { version: "7.6.0" },
+      }),
+    );
+
+    expect(deps.map((d) => [d.path, d.isDirect])).toEqual([
+      ["node_modules/chalk", false],
+      ["../shared/node_modules/semver", true],
+    ]);
+  });
+});
+
 describe("parseLockfile — real fixture", () => {
   it("lists every installed package with its exact version, direct/transitive and dev flags", () => {
     const { dependencies: deps } = parseLockfile(fixture("npm-basic"));
@@ -125,5 +199,20 @@ describe("parseLockfile — real fixture", () => {
       { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
       { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
     ]);
+  });
+
+  it("marks each workspace's own dependencies as direct in a real npm monorepo lockfile", () => {
+    const parsed = parseLockfile(fixture("npm-workspaces"));
+
+    // Hand-checked against test-fixtures/npm-workspaces (see its README entry)
+    expect(parsed).toEqual({
+      dependencies: [
+        { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
+        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
+        { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
+        { name: "ms", version: "2.1.3", isDirect: true, isDev: false, path: "packages/web/node_modules/ms" },
+      ],
+      skipped: [],
+    });
   });
 });

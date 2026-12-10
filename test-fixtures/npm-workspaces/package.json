@@ -1,0 +1,12 @@
+{
+  "name": "fixture-npm-workspaces",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DepGuard test fixture: a monorepo whose workspaces declare their own dependencies, so direct vs transitive must follow each workspace, not only the root.",
+  "workspaces": [
+    "packages/*"
+  ],
+  "dependencies": {
+    "debug": "2.6.9"
+  }
+}
