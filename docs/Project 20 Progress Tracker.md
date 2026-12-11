@@ -4,14 +4,14 @@ Created Nov 6, 2026 · Updated Dec 10, 2026
 
 ## Where the project stands
 
-Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is done and merged (PR #8, 8 Dec). Week 6 (projects and file upload) was finished early and merged (PR #9, 10 Dec); `main` is tagged `v0.2-auth-upload`. Week 7 has started on `feature/7-lockfile-parser`: uploads now save the lockfile's packages (7.1). About one week ahead of the roadmap. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
+Phase 1 is finished: everything up to week 4 is merged (PR #1–#7) and `main` is tagged `v0.1-design` (3 Dec). Week 5 (login) is done and merged (PR #8, 8 Dec). Week 6 (projects and file upload) was finished early and merged (PR #9, 10 Dec); `main` is tagged `v0.2-auth-upload`. Week 7 (lockfile parser) is built on `feature/7-lockfile-parser`: uploads save the lockfile's packages (7.1), workspace dependencies count as direct (7.2), and npm 6 lockfiles (v1) are read together with package.json (7.3); its PR is next. About two weeks ahead of the roadmap. The open items are from weeks 1–2. Update this table every Friday together with the weekly report.
 
 | Item | Now |
 | --- | --- |
 | Current week | Week 5 of 16 (7–11 Dec) by the calendar; work is on week 7. Week 1 started Mon 9 Nov 2026 |
 | Current phase | Phase 2 — Core build |
-| Current step | 7.3 lockfile v1 (`dependencies` tree). Catch up on 1.1–1.3, 2.2, 2.3 |
-| Next milestone | npm lockfile parser connected to uploads (week 7), Dec 25, 2026; then tag `v0.3-detection` after week 10 |
+| Current step | Open and merge the week-7 PR; then week 8: 8.1 parser edge cases, 8.2 package.json vs lockfile check. Catch up on 1.1–1.3, 2.2, 2.3 |
+| Next milestone | Parser edge cases and tests (week 8), Jan 1, 2027; then tag `v0.3-detection` after week 10 |
 | Final submission | Week 16, due Feb 26, 2027 |
 | Already done | Proposal (PDF); backend, Docker PostgreSQL, Prisma migration, CI (PR #1); report templates (PR #2); parser prototype and system design in guide (PR #3, #4); UI wireframes (`docs/wireframes`); frontend with API status page and CI job (PR #6, #7); tag `v0.1-design`; sign-in, sessions and ownership check (PR #8); project CRUD, lockfile upload and upload error messages (PR #9); tag `v0.2-auth-upload`; packages saved per scan (`feature/7-lockfile-parser`) |
 | Blockers | Supervisor approval and official report format not yet confirmed (1.1–1.3) |
@@ -31,7 +31,7 @@ One row per roadmap week; change Status as work moves and paste the proof (commi
 | 4 | 30 Nov–4 Dec | Research and design | Wireframes, project setup, database migrations | Done | Backend, Prisma migration, Docker, CI: PR #1. Wireframes `421d1f7` (4.1) and frontend + CI job `2c8fde9` (4.2): PR #6. Weekly report W04: PR #7. Tag `v0.1-design` on `613a987`, 2026-12-03 |
 | 5 | 7–11 Dec | Core build | Working login and authorization | Done | Merged in PR #8 (`cd889a6`), 2026-12-08. Sign-in API with 31 new tests (password 5, token 7, routes 19), commit `4025730`; sign-in/sign-up pages, route guard and sign-out with 33 new frontend tests, `d3992de`, 2026-12-07; ownership check with 23 tests (10 on a real test database), 2026-12-08 (`feature/5-auth`) |
 | 6 | 14–18 Dec | Core build | Project management and file upload | Done | Done early (8–9 Dec); merged in PR #9 (`24a4a0e`), 2026-12-10; tag `v0.2-auth-upload`. Project CRUD `95459d6` (backend 71 → 97 tests, frontend 42 → 66); upload `8b4f1a4` (backend 142, frontend 89); error messages `368cf39` (backend 199, frontend 125) |
-| 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | In progress | Started early. 7.1 packages saved per scan and `GET /api/scans/:scanId/dependencies`, `6c65028` (backend 212 tests), 2026-12-10; 7.2 direct dependencies of workspaces, monorepo fixture (backend 217 tests), 2026-12-10 (`feature/7-lockfile-parser`) |
+| 7 | 21–25 Dec | Core build | npm manifest and lockfile parser | Done | Done early (10 Dec); PR not opened yet. 7.1 packages saved per scan and `GET /api/scans/:scanId/dependencies`, `6c65028` (backend 212 tests), 2026-12-10; 7.2 direct dependencies of workspaces, monorepo fixture (backend 217 tests); 7.3 lockfile v1 with package.json, npm 6 fixture (backend 231, frontend 130 tests), 2026-12-10 (`feature/7-lockfile-parser`) |
 | 8 | 28 Dec–1 Jan | Core build | Parser edge cases and tests | Not started |  |
 | 9 | 4–8 Jan | Core build | OSV API integration | Not started |  |
 | 10 | 11–15 Jan | Core build | Affected-version matching engine | Not started |  |
@@ -76,7 +76,7 @@ Tick each step when its evidence exists; the first unticked step is your current
 - [x] 6.3 Clear validation error messages for wrong or malformed files — JSON errors with line numbers, wrong file in the wrong box, lockfile v1; browser and server share `test-fixtures/upload-checks.json`; 57 backend + 36 frontend tests, `368cf39`, 2026-12-09, PR #9
 - [x] 7.1 Parse lockfile v2/v3 `packages` section (names and exact versions) — parsed on upload and saved as Dependency rows in the scan's transaction; unreadable entries listed as `skipped`; `GET /api/scans/:scanId/dependencies`; 13 new tests (5 on a real database, one with 10,000 packages), `6c65028`, 2026-12-10
 - [x] 7.2 Mark direct vs transitive using root dependencies — reviewed: the prototype only read the root, so workspace dependencies showed as transitive. Now every own folder (root, workspaces, `file:` links) counts, and the copy Node really loads is the one marked direct; real monorepo fixture `test-fixtures/npm-workspaces`; 5 new tests, 7/7 planted bugs caught, 2026-12-10 (`feature/7-lockfile-parser`)
-- [ ] 7.3 Support lockfile v1 `dependencies` tree
+- [x] 7.3 Support lockfile v1 `dependencies` tree — the tree is turned into the v2/v3 `packages` map, so one loop reads every version; `package.json` is required with a v1 lockfile (it has no root entry, so only `package.json` says what is direct), checked in the browser and on the server; aliases, git/tarball sources (reported as skipped) and local folders handled; nesting-bomb limit; real npm 6 fixture `test-fixtures/npm-v1`; backend 231, frontend 130 tests; 12/12 planted bugs caught; checked in the browser with the real database, 2026-12-10 (`feature/7-lockfile-parser`)
 - [ ] 8.1 Unit tests for parser edge cases (scoped names, links, missing versions, dev deps) — covered by the 3.4 prototype tests; extend in week 8
 - [ ] 8.2 Cross-check package.json against lockfile and warn if out of date
 - [ ] 9.1 OSV `querybatch` client with chunking, 10 s timeout, retry with backoff

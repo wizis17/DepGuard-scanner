@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { checkChosenFile, type Slot } from '../scan-files'
+import { checkChosenFile, LOCKFILE_V1_NEEDS_MANIFEST, type Slot } from '../scan-files'
 
 interface Account {
   user: { id: string; name: string; email: string }
@@ -183,6 +183,10 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       for (const [field, file] of files) {
         const message = await fileProblem(field as Slot, file)
         if (message) details.push({ field, message })
+      }
+      if (lockfile instanceof File && !(manifest instanceof File) && details.length === 0) {
+        const check = await checkChosenFile('lockfile', lockfile)
+        if (check.ok && check.lockfileVersion === 1) details.push({ field: 'manifest', message: LOCKFILE_V1_NEEDS_MANIFEST })
       }
       if (details.length) return json(400, { error: 'Invalid input', details })
       const scan: FakeScan = {

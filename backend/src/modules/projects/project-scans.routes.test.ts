@@ -6,8 +6,14 @@ import { aliceAndBob, createProject } from "../../test/signed-in-users.js";
 
 const UNKNOWN_ID = "99999999-9999-4999-8999-999999999999";
 const LOCKFILE = Buffer.from(JSON.stringify({ name: "shop-api", lockfileVersion: 3, packages: {} }));
+const fixture = (path: string) => readFileSync(new URL(`../../../../test-fixtures/${path}`, import.meta.url));
 /** Real npm output: 4 packages, 3 of them direct (hand-checked in parser/lockfile.test.ts). */
-const NPM_BASIC = readFileSync(new URL("../../../../test-fixtures/npm-basic/package-lock.json", import.meta.url));
+const NPM_BASIC = fixture("npm-basic/package-lock.json");
+/** Real npm 6 output (lockfile v1): 6 packages, 5 of them direct according to its package.json. */
+const NPM_V1 = { lockfile: fixture("npm-v1/package-lock.json"), manifest: fixture("npm-v1/package.json") };
+const { lockfileV1WithoutManifest: V1_RULE } = JSON.parse(fixture("upload-checks.json").toString("utf8")) as {
+  lockfileV1WithoutManifest: { field: string; message: string };
+};
 const MANIFEST = Buffer.from(JSON.stringify({ name: "shop-api", dependencies: {} }));
 const MB = 1024 * 1024;
 
@@ -72,6 +78,51 @@ describe("POST /api/projects/:projectId/scans", () => {
         { id, name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
       ],
     });
+  });
+
+  it("reads a lockfile v1 with its package.json (tracker 7.3)", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", NPM_V1.lockfile, "package-lock.json")
+      .attach("manifest", NPM_V1.manifest, "package.json");
+
+    expect(res.status).toBe(202);
+    expect(res.body.inventory).toEqual({ packages: 6, direct: 5, skipped: [] });
+  });
+
+  it("asks for package.json with a lockfile v1, and queues nothing", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const res = await alice.post(scansUrl(project.id)).attach("lockfile", NPM_V1.lockfile, "package-lock.json");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Invalid input", details: [{ field: V1_RULE.field, message: V1_RULE.message }] });
+    expect(await scansOf(alice, project.id)).toEqual([]);
+  });
+
+  it("returns 400, not 500, for a lockfile v1 nested too deeply to read, and queues nothing", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+    const depth = 20_000; // under 1 MB of JSON
+    const bomb =
+      '{"lockfileVersion":1,"dependencies":' +
+      Array.from({ length: depth }, (_, i) => `{"p${i}":{"version":"1.0.0","dependencies":`).join("") +
+      "{}" +
+      "}}".repeat(depth) +
+      "}";
+
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", Buffer.from(bomb), "package-lock.json")
+      .attach("manifest", MANIFEST, "package.json");
+
+    expect(res.status).toBe(400);
+    expect(res.body.details).toEqual([{ field: "lockfile", message: "This lockfile is nested too deeply to read." }]);
+    expect(await scansOf(alice, project.id)).toEqual([]);
   });
 
   it("reports lockfile entries it could not read instead of hiding them (guide D8)", async () => {

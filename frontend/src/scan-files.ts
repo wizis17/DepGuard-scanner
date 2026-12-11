@@ -12,6 +12,13 @@ export type Slot = 'lockfile' | 'manifest'
 
 export type FileCheck = { ok: true; lockfileVersion: number | null } | { ok: false; message: string }
 
+/**
+ * Checked across both files when "Start scan" is pressed: a lockfile v1 doesn't say which packages
+ * are direct, so package.json must come with it (tracker 7.3). Same text as the server.
+ */
+export const LOCKFILE_V1_NEEDS_MANIFEST =
+  "Your package-lock.json is version 1, which doesn't say which packages you added yourself. Choose your package.json here too."
+
 /** package.json is optional, so its problems say how to go on without it. */
 const WITHOUT_MANIFEST = ' Fix it, or remove it to scan the lockfile alone.'
 const MANIFEST_KEYS = ['dependencies', 'devDependencies', 'scripts', 'version', 'name']
@@ -55,15 +62,17 @@ export async function checkChosenFile(slot: Slot, file: File): Promise<FileCheck
     }
     return fail("This isn't a package-lock.json (no lockfileVersion field).")
   }
-  if (object.lockfileVersion === 1 && object.packages === undefined) {
-    return fail("Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it.")
+  if (isObject(object.packages)) return { ok: true, lockfileVersion: object.lockfileVersion }
+  // Lockfile v1 (npm 6): a "dependencies" tree, left out when the project has none (tracker 7.3).
+  if (object.lockfileVersion === 1) {
+    return object.dependencies === undefined || isObject(object.dependencies)
+      ? { ok: true, lockfileVersion: 1 }
+      : fail('This isn\'t a valid package-lock.json (no "dependencies" section).')
   }
-  const packages = object.packages
-  if (typeof packages !== 'object' || packages === null || Array.isArray(packages)) {
-    return fail('This isn\'t a valid package-lock.json (no "packages" section).')
-  }
-  return { ok: true, lockfileVersion: object.lockfileVersion }
+  return fail('This isn\'t a valid package-lock.json (no "packages" section).')
 }
+
+const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const fail = (message: string): FileCheck => ({ ok: false, message })
 

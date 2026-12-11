@@ -1,11 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import shared from '../../../test-fixtures/upload-checks.json'
 import { fakeServer } from '../test/fake-server'
 import { renderAt } from '../test/render-app'
 
 const MB = 1024 * 1024
 const LOCKFILE = '{"name":"shop-api","lockfileVersion":3,"packages":{}}'
+/** npm 6 format (tracker 7.3). */
+const LOCKFILE_V1 = '{"name":"shop-api","lockfileVersion":1,"requires":true,"dependencies":{}}'
 const MANIFEST = '{"name":"shop-api","dependencies":{}}'
 
 const jsonFile = (name: string, text: string) => new File([text], name, { type: 'application/json' })
@@ -146,14 +149,49 @@ describe('scan upload on the project page', () => {
     expect(startButton()).toBeDisabled()
   })
 
-  it('explains that lockfile version 1 needs a newer npm', async () => {
-    const { user } = await openProject()
-    await pick(user, 'lockfile', jsonFile('package-lock.json', '{"lockfileVersion":1,"dependencies":{}}'))
-    expect(
-      within(lockfileCard()).getByText(
-        "Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it.",
-      ),
-    ).toBeInTheDocument()
+  it('accepts a lockfile version 1 but asks for package.json with it before uploading', async () => {
+    const { server, projectId, user } = await openProject()
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE_V1))
+    expect(within(lockfileCard()).getByText(/lockfile version 1$/)).toBeInTheDocument()
+
+    await user.click(startButton())
+
+    expect(within(manifestCard()).getByText(shared.lockfileV1WithoutManifest.message)).toBeInTheDocument()
+    expect(manifestCard()).toHaveFocus()
+    expect(scanRequests(server)).toEqual([])
+
+    await pick(user, 'manifest', jsonFile('package.json', MANIFEST))
+    expect(within(manifestCard()).queryByText(shared.lockfileV1WithoutManifest.message)).not.toBeInTheDocument()
+    await user.click(startButton())
+    await scanQueued()
+    expect(server.scanFileNames(projectId)).toEqual(['package-lock.json'])
+  })
+
+  it('asks for package.json again if it is removed after a lockfile version 1 was chosen', async () => {
+    const { server, user } = await openProject()
+    await pick(user, 'manifest', jsonFile('package.json', MANIFEST))
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE_V1))
+    await user.click(within(manifestCard()).getByRole('button', { name: 'Remove package.json' }))
+
+    await user.click(startButton())
+
+    expect(within(manifestCard()).getByText(shared.lockfileV1WithoutManifest.message)).toBeInTheDocument()
+    expect(scanRequests(server)).toEqual([])
+  })
+
+  it('shows the server\'s answer to a lockfile version 1 sent without package.json', async () => {
+    // The same rule in the fake API as in the real one, so a page that skipped the check would still be told.
+    const { projectId } = await openProject()
+    const form = new FormData()
+    form.append('lockfile', jsonFile('package-lock.json', LOCKFILE_V1))
+
+    const res = await fetch(`/api/projects/${projectId}/scans`, { method: 'POST', body: form, credentials: 'include' })
+
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      error: 'Invalid input',
+      details: [{ field: 'manifest', message: shared.lockfileV1WithoutManifest.message }],
+    })
   })
 
   it('shows only the result for the file chosen last', async () => {

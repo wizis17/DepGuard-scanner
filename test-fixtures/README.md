@@ -41,3 +41,24 @@ Generated 2026-12-10 with npm 11.17.0, lockfileVersion 3. A monorepo with two wo
 The `node_modules/@fixture/web` and `node_modules/@fixture/api` entries are links to the workspaces (the user's own code), so they are not packages to scan.
 
 **Expected parser output:** these 4 packages, with nothing skipped.
+
+### `npm-v1`
+
+Generated 2026-12-10 with npm 6.14.18 (the last npm 6), lockfileVersion 1, because only npm 6 writes this format:
+
+```bash
+npx -y npm@6.14.18 install --package-lock-only --ignore-scripts --no-audit --no-fund
+```
+
+A v1 lockfile is a nested `dependencies` tree with no entry for the project itself, so it can't say which packages are direct. DepGuard therefore needs `package.json` with it (tracker 7.3); the parser takes the direct dependencies from there.
+
+| Package | Version | Path (as npm 7+ would write it) | Direct | Dev | Why it is here |
+| --- | --- | --- | --- | --- | --- |
+| `@types/ms` | 0.7.34 | `node_modules/@types/ms` | yes | yes | Scoped name and dev flag |
+| `debug` | 2.6.9 | `node_modules/debug` | yes | no | Has its own nested copy of `ms` |
+| `ms` | 2.0.0 | `node_modules/debug/node_modules/ms` | no | no | Nested in the tree: transitive, via `debug` |
+| `lodash` | 4.17.20 | `node_modules/lodash` | yes | no | Same version as in `npm-basic` |
+| `ms` | 2.1.3 | `node_modules/ms` | yes | no | Direct, so `debug` had to get its own `ms` |
+| `lodash` | 4.17.15 | `node_modules/old-lodash` | yes | no | npm alias (`"old-lodash": "npm:lodash@4.17.15"`): v1 writes the version as `npm:lodash@4.17.15` |
+
+**Expected parser output:** these 6 packages, with nothing skipped.

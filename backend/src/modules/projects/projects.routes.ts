@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { invalidInput, sendInvalid, type FieldProblem } from "../../http/invalid-input.js";
-import { checkScanFile } from "../scan-files/check-file.js";
+import { checkScanFile, LOCKFILE_V1_NEEDS_MANIFEST } from "../scan-files/check-file.js";
 import { MAX_UPLOAD_BYTES } from "../scan-files/json-file.js";
 import { replyAfterBody } from "../scan-files/reply-after-body.js";
 import { displayFileName, receiveUpload, type UploadedFiles } from "../scan-files/receive-upload.js";
@@ -9,7 +9,7 @@ import { requireAuth } from "../auth/require-auth.js";
 import type { SessionTokens } from "../auth/token.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
 import { requireOwner } from "../ownership/require-owner.js";
-import { readLockfile } from "../parser/lockfile.js";
+import { LockfileParseError, readLockfile, type ParsedLockfile } from "../parser/lockfile.js";
 import type { ProjectChanges, ProjectStore } from "./project-store.js";
 
 export interface ProjectsOptions {
@@ -94,16 +94,25 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
     } else if (!lockfileCheck.ok) {
       problems.push({ field: "lockfile", message: lockfileCheck.message });
     }
-    if (manifest) {
-      const check = checkScanFile("manifest", manifest);
-      if (!check.ok) problems.push({ field: "manifest", message: check.message });
+    const manifestCheck = manifest ? checkScanFile("manifest", manifest) : undefined;
+    if (manifestCheck && !manifestCheck.ok) {
+      problems.push({ field: "manifest", message: manifestCheck.message });
+    } else if (!manifestCheck && lockfileCheck?.ok && lockfileCheck.lockfileVersion === 1) {
+      problems.push({ field: "manifest", message: LOCKFILE_V1_NEEDS_MANIFEST });
     }
     if (problems.length > 0 || !lockfile || !lockfileCheck?.ok) return sendInvalid(res, problems);
 
-    // Tracker 7.1: the packages are read now (the file passed the same shape check, so this
-    // can't fail) and saved with the scan. The file itself is never stored. The scan stays
-    // PENDING ("Queued") until the OSV lookup reads these rows (week 9).
-    const { dependencies, skipped } = readLockfile(lockfileCheck.json);
+    // Tracker 7.1: the packages are read now and saved with the scan. The file itself is never
+    // stored. The scan stays PENDING ("Queued") until the OSV lookup reads these rows (week 9).
+    let parsed: ParsedLockfile;
+    try {
+      parsed = readLockfile(lockfileCheck.json, manifestCheck?.ok ? manifestCheck.json : undefined);
+    } catch (error) {
+      // The shape was checked above; what's left is a v1 tree too deeply nested to read.
+      if (!(error instanceof LockfileParseError)) throw error;
+      return sendInvalid(res, [{ field: "lockfile", message: error.message }]);
+    }
+    const { dependencies, skipped } = parsed;
     const scan = await store.addScan(req.params.projectId as string, res.locals.userId!, {
       sourceFileName: displayFileName(lockfile.originalname),
       dependencies,

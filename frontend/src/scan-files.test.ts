@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import shared from '../../test-fixtures/upload-checks.json'
-import { checkChosenFile, findJsonSyntaxError, type Slot } from './scan-files'
+import { checkChosenFile, findJsonSyntaxError, LOCKFILE_V1_NEEDS_MANIFEST, type Slot } from './scan-files'
 
 interface Case {
   name: string
@@ -29,6 +29,10 @@ describe('checkChosenFile (test-fixtures/upload-checks.json)', () => {
     } else {
       expect(result).toEqual({ ok: false, message: c.message })
     }
+  })
+
+  it('asks for package.json with a lockfile version 1 in the same words as the server', () => {
+    expect(LOCKFILE_V1_NEEDS_MANIFEST).toBe(shared.lockfileV1WithoutManifest.message)
   })
 })
 
