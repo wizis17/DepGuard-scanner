@@ -114,11 +114,11 @@ describe('startScan', () => {
   const manifest = new File(['{"name":"shop"}'], 'package.json', { type: 'application/json' })
 
   it('posts the files as multipart form data and returns the queued scan on 202', async () => {
-    const fetchMock = fetchReturning(json(202, { scan }))
+    const fetchMock = fetchReturning(json(202, { scan, warnings: [] }))
 
     const result = await startScan(project.id, { lockfile, manifest }, fetchMock)
 
-    expect(result).toEqual({ ok: true, value: scan })
+    expect(result).toEqual({ ok: true, value: { scan, warnings: [] } })
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(`/api/projects/${project.id}/scans`)
     expect(init.method).toBe('POST')
@@ -127,6 +127,17 @@ describe('startScan', () => {
     const form = init.body as FormData
     expect(form.get('lockfile')).toBe(lockfile)
     expect(form.get('manifest')).toBe(manifest)
+  })
+
+  it('returns the warnings about package.json not matching the lockfile (tracker 8.2)', async () => {
+    const warnings = [{ package: 'lodash', message: '"lodash": package.json asks for ^4.17.21, but the lockfile has 4.17.20.' }]
+    const result = await startScan(project.id, { lockfile, manifest }, fetchReturning(json(202, { scan, warnings })))
+    expect(result).toEqual({ ok: true, value: { scan, warnings } })
+  })
+
+  it('treats a 202 without a warnings list as no warnings', async () => {
+    const result = await startScan(project.id, { lockfile, manifest }, fetchReturning(json(202, { scan })))
+    expect(result).toEqual({ ok: true, value: { scan, warnings: [] } })
   })
 
   it('leaves package.json out when there is none', async () => {

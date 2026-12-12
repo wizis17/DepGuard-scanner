@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from 'react'
-import { startScan, type ScanSummary } from '../api/projects'
+import { startScan, type ScanSummary, type ScanWarning } from '../api/projects'
 import { formatFileSize } from '../format'
 import { checkChosenFile, LOCKFILE_V1_NEEDS_MANIFEST, type Slot } from '../scan-files'
 import { primaryButton } from './button-styles'
@@ -28,6 +28,8 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [queued, setQueued] = useState(false)
+  const [warnings, setWarnings] = useState<ScanWarning[]>([])
+  const warningsTitle = useId()
   const cards = useRef<Partial<Record<Slot, HTMLDivElement | null>>>({})
   // The file each card shows now. A check that finishes for an older file is ignored.
   const latest = useRef<Partial<Record<Slot, File | null>>>({})
@@ -39,6 +41,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
     setChecked((current) => ({ ...current, [slot]: file ? { status: 'checking' } : undefined }))
     setFormError(null)
     setQueued(false)
+    setWarnings([])
     if (!file) return
 
     const result = await checkChosenFile(slot, file)
@@ -49,6 +52,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
 
   async function submit() {
     setQueued(false)
+    setWarnings([])
     setFormError(null)
     if (!files.lockfile) {
       setErrors((current) => ({ ...current, lockfile: 'Choose your package-lock.json file.' }))
@@ -71,7 +75,8 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
       setChecked({})
       setErrors({})
       setQueued(true)
-      onQueued(result.value)
+      setWarnings(result.value.warnings)
+      onQueued(result.value.scan)
       return
     }
     if (result.kind === 'signed-out') return onSignedOut()
@@ -128,6 +133,22 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
       <p role="status" className="text-sm font-semibold text-ok empty:hidden">
         {queued ? 'Scan queued. It is listed under Recent scans.' : ''}
       </p>
+      {warnings.length > 0 && (
+        // Not an error: the scan was queued. Neutral colours; the severity colours are for findings.
+        <div role="note" aria-labelledby={warningsTitle} className="rounded-lg border border-rule bg-surface-2 px-4 py-3 text-sm">
+          <p id={warningsTitle} className="font-semibold">
+            package.json and package-lock.json don't match
+          </p>
+          <ul className="mt-1.5 grid list-disc gap-1 pl-5">
+            {warnings.map((warning) => (
+              <li key={warning.message}>{warning.message}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted">
+            The scan uses package-lock.json. Run npm install, then upload both files again for an up-to-date result.
+          </p>
+        </div>
+      )}
     </section>
   )
 }

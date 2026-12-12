@@ -54,6 +54,7 @@ describe("POST /api/projects/:projectId/scans", () => {
         completedAt: null,
       },
       inventory: { packages: 0, direct: 0, skipped: [] },
+      warnings: [],
     });
     expect(await scansOf(alice, project.id)).toEqual([res.body.scan]);
     const list = await alice.get("/api/projects");
@@ -91,6 +92,34 @@ describe("POST /api/projects/:projectId/scans", () => {
 
     expect(res.status).toBe(202);
     expect(res.body.inventory).toEqual({ packages: 6, direct: 5, skipped: [] });
+  });
+
+  it("still queues the scan when package.json and the lockfile don't match, and says how (tracker 8.2)", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const res = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", fixture("npm-out-of-sync/package-lock.json"), "package-lock.json")
+      .attach("manifest", fixture("npm-out-of-sync/package.json"), "package.json");
+
+    expect(res.status).toBe(202);
+    expect(res.body.warnings.map((w: { package: string }) => w.package)).toEqual(["debug", "express", "lodash", "ms"]);
+    expect(res.body.warnings[1].message).toBe("\"express\" is in package.json but not in the lockfile, so it wasn't scanned.");
+  });
+
+  it("gives no warnings for a matching pair, or for a lockfile alone", async () => {
+    const { alice } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const both = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", NPM_BASIC, "package-lock.json")
+      .attach("manifest", fixture("npm-basic/package.json"), "package.json");
+    const alone = await alice.post(scansUrl(project.id)).attach("lockfile", NPM_BASIC, "package-lock.json");
+
+    expect(both.body.warnings).toEqual([]);
+    expect(alone.body.warnings).toEqual([]);
   });
 
   it("asks for package.json with a lockfile v1, and queues nothing", async () => {

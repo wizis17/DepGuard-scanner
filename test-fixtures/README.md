@@ -83,3 +83,11 @@ Generated 2026-12-12 with npm 11.17.0, lockfileVersion 3. Real npm output for pa
 | the 13 others (`pg-*`, `postgres-*`, `js-tokens`, `loose-envify`, `scheduler`, `xtend`) | | Transitive |
 
 **Expected parser output:** 19 packages; `node_modules/is-number` in the skipped list.
+
+### `npm-out-of-sync`
+
+Made 2026-12-12 with npm 11.17.0, lockfileVersion 3. The lockfile is real npm output for `debug` 2.6.9, `lodash` 4.17.20 and `ms` 2.0.0 (dependencies) and `@types/ms` 0.7.34 (devDependencies). Afterwards `package.json` was edited **without** running `npm install`, as happens in real projects: `express` added, `lodash` raised to `^4.17.21`, `debug` removed, `ms` moved to devDependencies. It tests the package.json check (tracker 8.2).
+
+npm itself refuses this pair: `npm ci` stops with "can only install packages when your package.json and package-lock.json … are in sync", listing `Missing: express@… from lock file` and `Invalid: lock file's lodash@4.17.20 does not satisfy lodash@…`.
+
+**Expected warnings** (one per package, by name): `debug` is in the lockfile but no longer in package.json; `express` is in package.json but not in the lockfile; `lodash`: package.json asks for `^4.17.21`, the lockfile has 4.17.20; `ms` is in devDependencies in package.json but in dependencies in the lockfile. The parser output is unchanged: the lockfile's 4 packages.
