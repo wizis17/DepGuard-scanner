@@ -1,5 +1,6 @@
 /**
- * npm package-lock.json parser (lockfile v2/v3 "packages" section).
+ * npm package-lock.json parser: lockfile v2/v3 ("packages" map) and v1 (npm 6 "dependencies"
+ * tree, tracker 7.3).
  *
  * Input is untrusted text from an upload: it is only parsed as JSON, never executed,
  * and every field is type-checked before use.
@@ -44,6 +45,17 @@ interface PackageEntry {
 
 const NODE_MODULES = "node_modules/";
 
+/** "git+https:", "github:", "https:", "file:" — a source instead of a version number. */
+const URL_LIKE = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * Lockfile v1 doesn't store install paths; they are built from the nesting, and each level makes
+ * every path below it longer. A small crafted file could make gigabytes of path text, so the
+ * total is capped. Real lockfiles stay far below it (thousands of packages, paths under 200
+ * characters).
+ */
+const MAX_V1_PATH_CHARACTERS = 20_000_000;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -53,7 +65,10 @@ const keysOf = (value: unknown): string[] => (isObject(value) ? Object.keys(valu
 const MANIFEST_KEYS = ["dependencies", "devDependencies", "scripts", "version", "name"];
 
 export type LockfileShape =
-  | { ok: true; lockfileVersion: number; packages: Record<string, unknown> }
+  /** v2/v3: a flat "packages" map keyed by install path. v2 also has the v1 tree; it is ignored. */
+  | { ok: true; lockfileVersion: number; layout: "packages"; packages: Record<string, unknown> }
+  /** v1 (npm 6): a nested "dependencies" tree, and no entry for the project itself. */
+  | { ok: true; lockfileVersion: number; layout: "tree"; tree: Record<string, unknown> }
   | { ok: false; message: string };
 
 /**
@@ -67,18 +82,25 @@ export function checkLockfileShape(json: Record<string, unknown>): LockfileShape
     }
     return fail("This isn't a package-lock.json (no lockfileVersion field).");
   }
-  if (json.lockfileVersion === 1 && json.packages === undefined) {
-    return fail("Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it.");
+  if (isObject(json.packages)) {
+    return { ok: true, lockfileVersion: json.lockfileVersion, layout: "packages", packages: json.packages };
   }
-  if (!isObject(json.packages)) {
-    return fail('This isn\'t a valid package-lock.json (no "packages" section).');
+  if (json.lockfileVersion === 1) {
+    // npm 6 leaves "dependencies" out when the project has none.
+    if (json.dependencies === undefined) return { ok: true, lockfileVersion: 1, layout: "tree", tree: {} };
+    if (isObject(json.dependencies)) return { ok: true, lockfileVersion: 1, layout: "tree", tree: json.dependencies };
+    return fail('This isn\'t a valid package-lock.json (no "dependencies" section).');
   }
-  return { ok: true, lockfileVersion: json.lockfileVersion, packages: json.packages };
+  return fail('This isn\'t a valid package-lock.json (no "packages" section).');
 }
 
 const fail = (message: string): LockfileShape => ({ ok: false, message });
 
-export function parseLockfile(text: string): ParsedLockfile {
+/**
+ * `manifest` is the project's package.json. Lockfile v1 needs it: the tree has no entry for the
+ * project, so only package.json says which packages are direct. Later versions ignore it.
+ */
+export function parseLockfile(text: string, manifest?: Record<string, unknown>): ParsedLockfile {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -87,17 +109,19 @@ export function parseLockfile(text: string): ParsedLockfile {
   }
 
   if (!isObject(json)) throw new LockfileParseError("This file must contain a JSON object, like the files npm writes.");
+  return readLockfile(json, manifest);
+}
+
+/** Same as parseLockfile, for a file that has already been parsed as JSON (the upload route). */
+export function readLockfile(json: Record<string, unknown>, manifest?: Record<string, unknown>): ParsedLockfile {
   const shape = checkLockfileShape(json);
   if (!shape.ok) throw new LockfileParseError(shape.message);
-  const { packages } = shape;
+  if (shape.layout === "tree" && !manifest) {
+    throw new LockfileParseError("Lockfile version 1 needs package.json to tell direct dependencies from the rest. Upload both files.");
+  }
+  const packages = shape.layout === "packages" ? shape.packages : treeToPackages(shape.tree, manifest!);
 
-  const root: PackageEntry = isObject(packages[""]) ? packages[""] : {};
-  const directNames = new Set([
-    ...keysOf(root.dependencies),
-    ...keysOf(root.devDependencies),
-    ...keysOf(root.optionalDependencies),
-    ...keysOf(root.peerDependencies),
-  ]);
+  const directPaths = findDirectPaths(packages);
 
   const dependencies: LockfileDependency[] = [];
   const skipped: SkippedEntry[] = [];
@@ -115,15 +139,110 @@ export function parseLockfile(text: string): ParsedLockfile {
       skipped.push({ path, reason: "missing version" });
       continue;
     }
+    // Lockfile v1 writes git and tarball sources as the version ("git+https://…#sha"). There is
+    // no npm version to look up, so the package is reported as unchecked.
+    if (URL_LIKE.test(entry.version)) {
+      skipped.push({ path, reason: "not from the npm registry" });
+      continue;
+    }
     // Folder name; for an alias ("my-lodash": "npm:lodash@…") this is the alias.
     const installName = path.slice(path.lastIndexOf(NODE_MODULES) + NODE_MODULES.length);
     dependencies.push({
       name: typeof entry.name === "string" ? entry.name : installName,
       version: entry.version,
-      isDirect: path === NODE_MODULES + installName && directNames.has(installName),
+      isDirect: directPaths.has(path),
       isDev: entry.dev === true,
       path,
     });
   }
   return { dependencies, skipped };
+}
+
+/**
+ * Tracker 7.3. Turns the v1 tree into the v2/v3 "packages" map, so one loop reads every version.
+ * package.json becomes the root entry (""), which v1 lacks. Install paths come out the same as
+ * npm 7+ writes them ("node_modules/a/node_modules/b"). Walks with its own stack, in the file's
+ * order (parent, its children, then the next sibling), so deep nesting can't overflow the stack.
+ */
+function treeToPackages(tree: Record<string, unknown>, manifest: Record<string, unknown>): Record<string, unknown> {
+  const packages: Record<string, unknown> = {
+    "": {
+      dependencies: manifest.dependencies,
+      devDependencies: manifest.devDependencies,
+      optionalDependencies: manifest.optionalDependencies,
+      peerDependencies: manifest.peerDependencies,
+    },
+  };
+  let pathCharacters = 0;
+  const stack = [{ prefix: "", entries: Object.entries(tree), next: 0 }];
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1]!;
+    const item = frame.entries[frame.next++];
+    if (!item) {
+      stack.pop();
+      continue;
+    }
+    const [name, value] = item;
+    const path = frame.prefix + NODE_MODULES + name;
+    pathCharacters += path.length;
+    if (pathCharacters > MAX_V1_PATH_CHARACTERS) {
+      throw new LockfileParseError("This lockfile is nested too deeply to read.");
+    }
+    packages[path] = isObject(value) ? fromV1Entry(value) : value;
+    if (isObject(value) && isObject(value.dependencies)) {
+      stack.push({ prefix: `${path}/`, entries: Object.entries(value.dependencies), next: 0 });
+    }
+  }
+  return packages;
+}
+
+/** One v1 entry as a v2/v3 one: an alias ("npm:lodash@4.17.15") gets its real name and version. */
+function fromV1Entry(entry: Record<string, unknown>): PackageEntry {
+  const { version } = entry;
+  const dev = entry.dev === true;
+  if (typeof version !== "string") return { dev };
+  // A local folder ("file:../shared") is the user's own code, like a v2 link.
+  if (version.startsWith("file:")) return { link: true };
+  const alias = /^npm:(@[^/@]+\/[^@]+|[^@]+)@(.+)$/.exec(version);
+  return alias ? { name: alias[1], version: alias[2], dev } : { version, dev };
+}
+
+/**
+ * Tracker 7.2. A package is direct when the user's own code declares it. "Own code" is every
+ * lockfile key outside node_modules: the root (""), workspaces ("packages/web") and folders
+ * linked with file: ("../shared"). Each declared name is looked up the way Node does it, so the
+ * copy that folder really uses is the one marked direct, not every copy with that name.
+ */
+function findDirectPaths(packages: Record<string, unknown>): Set<string> {
+  const direct = new Set<string>();
+  for (const [folder, value] of Object.entries(packages)) {
+    if (folder.includes(NODE_MODULES) || !isObject(value)) continue;
+    const entry: PackageEntry = value;
+    const declared = [
+      ...keysOf(entry.dependencies),
+      ...keysOf(entry.devDependencies),
+      ...keysOf(entry.optionalDependencies),
+      ...keysOf(entry.peerDependencies),
+    ];
+    for (const name of declared) {
+      const found = resolveFrom(packages, folder, name);
+      if (found !== undefined) direct.add(found);
+    }
+  }
+  return direct;
+}
+
+/**
+ * The lockfile key Node would load `name` from when required in `folder`: the folder's own
+ * node_modules, then each parent folder's, up to the project root. A folder outside the project
+ * ("../shared") stops at "..": the project's node_modules is not one of its parents.
+ */
+function resolveFrom(packages: Record<string, unknown>, folder: string, name: string): string | undefined {
+  let dir = folder;
+  for (;;) {
+    const key = (dir === "" ? "" : `${dir}/`) + NODE_MODULES + name;
+    if (Object.hasOwn(packages, key)) return key;
+    if (dir === "" || dir.split("/").every((part) => part === "..")) return undefined;
+    dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";
+  }
 }

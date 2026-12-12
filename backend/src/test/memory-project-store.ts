@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
+import { compareDependencies, type DependencyRow, type ScanStore } from "../modules/scans/scan-store.js";
 
 interface Row {
   userId: string;
@@ -11,14 +12,24 @@ interface Row {
 
 const summary = (row: Row): ProjectSummary => ({ ...row.project, lastScanAt: row.scans[0]?.createdAt ?? null });
 
-/** Projects kept in a Map, plus an ownership store that reads the same Map. For HTTP tests. */
+/**
+ * Projects and scans kept in Maps, plus an ownership store that reads the same Maps.
+ * For HTTP tests.
+ */
 export function createMemoryProjectStore() {
   const rows = new Map<string, Row>();
+  /** Scan id → its project id and packages. Deleting a project hides its scans, like the cascade. */
+  const scanRows = new Map<string, { projectId: string; dependencies: DependencyRow[] }>();
   let counter = 0;
 
   const mine = (id: string, userId: string) => {
     const row = rows.get(id);
     return row && row.userId === userId ? row : undefined;
+  };
+
+  const myScan = (id: string, userId: string) => {
+    const scan = scanRows.get(id);
+    return scan && mine(scan.projectId, userId) ? scan : undefined;
   };
 
   const store: ProjectStore = {
@@ -53,20 +64,40 @@ export function createMemoryProjectStore() {
     async delete(id, userId) {
       return mine(id, userId) ? rows.delete(id) : false;
     },
-    async addScan(projectId, userId, { sourceFileName }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies }) {
       const row = mine(projectId, userId);
       if (!row) return null;
       const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null };
       row.scans.unshift(scan);
+      scanRows.set(scan.id, {
+        projectId,
+        dependencies: dependencies.map(({ name, version, isDirect, isDev, path }) => ({
+          id: randomUUID(),
+          name,
+          version,
+          isDirect,
+          isDev,
+          path,
+        })),
+      });
       return { ...scan };
+    },
+  };
+
+  const scans: ScanStore = {
+    async listDependencies(scanId, userId) {
+      const scan = myScan(scanId, userId);
+      return scan ? scan.dependencies.map((dependency) => ({ ...dependency })).sort(compareDependencies) : null;
     },
   };
 
   const ownership: OwnershipStore = {
     async isOwner(resource, id, userId) {
-      return resource === "project" && mine(id, userId) !== undefined;
+      if (resource === "project") return mine(id, userId) !== undefined;
+      if (resource === "scan") return myScan(id, userId) !== undefined;
+      return false;
     },
   };
 
-  return { store, ownership };
+  return { store, scans, ownership };
 }

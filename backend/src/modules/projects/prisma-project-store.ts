@@ -61,12 +61,24 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
       return count > 0;
     },
 
-    async addScan(projectId, userId, { sourceFileName }) {
-      // One transaction, so the project can't be deleted between the check and the insert.
+    async addScan(projectId, userId, { sourceFileName, dependencies }) {
+      // One transaction, so the project can't be deleted between the check and the insert,
+      // and a scan is never saved with only some of its packages.
       return prisma.$transaction(async (tx) => {
         const project = await tx.project.findFirst({ where: { id: projectId, userId }, select: { id: true } });
         if (!project) return null;
-        return tx.scan.create({ data: { projectId, sourceFileName }, select: scanFields });
+        const scan = await tx.scan.create({ data: { projectId, sourceFileName }, select: scanFields });
+        await tx.dependency.createMany({
+          data: dependencies.map((d) => ({
+            scanId: scan.id,
+            packageName: d.name,
+            version: d.version,
+            isDirect: d.isDirect,
+            isDev: d.isDev,
+            lockfilePath: d.path,
+          })),
+        });
+        return scan;
       });
     },
   };

@@ -1,4 +1,5 @@
 import type { ScanStatus } from "../../generated/prisma/enums.js";
+import type { LockfileDependency } from "../parser/lockfile.js";
 
 export interface ProjectSummary {
   id: string;
@@ -33,6 +34,8 @@ export type ProjectChanges = Partial<NewProject>;
 export interface NewScan {
   /** Name of the uploaded lockfile, shown in the scan history. */
   sourceFileName: string;
+  /** Packages read from the lockfile; saved with the scan in the same transaction (tracker 7.1). */
+  dependencies: LockfileDependency[];
 }
 
 /**
@@ -48,6 +51,6 @@ export interface ProjectStore {
   update(id: string, userId: string, changes: ProjectChanges): Promise<ProjectSummary | null>;
   /** Deletes the project and (by cascade) its scans, dependencies, findings and reports. */
   delete(id: string, userId: string): Promise<boolean>;
-  /** Queues a new scan (status PENDING) on the user's project; null if it isn't theirs. */
+  /** Queues a new scan (status PENDING) with its packages on the user's project; null if it isn't theirs. */
   addScan(projectId: string, userId: string, scan: NewScan): Promise<ScanSummary | null>;
 }

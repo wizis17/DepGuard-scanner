@@ -1,5 +1,10 @@
 {
-  "about": "Upload checks (tracker 6.2, 6.3). The backend (backend/src/modules/scan-files) and the browser (frontend/src/scan-files.ts) must give exactly these messages; both test suites run every case. Size limits and non-UTF-8 bytes are tested separately because they can't be written as JSON text.",
+  "about": "Upload checks (tracker 6.2, 6.3, 7.3). The backend (backend/src/modules/scan-files) and the browser (frontend/src/scan-files.ts) must give exactly these messages; both test suites run every case. Size limits and non-UTF-8 bytes are tested separately because they can't be written as JSON text.",
+  "lockfileV1WithoutManifest": {
+    "about": "Checked across both files: a lockfile v1 doesn't say which packages are direct, so package.json is required with it (tracker 7.3).",
+    "field": "manifest",
+    "message": "Your package-lock.json is version 1, which doesn't say which packages you added yourself. Choose your package.json here too."
+  },
   "cases": [
     {
       "name": "a valid lockfile v3",
@@ -139,11 +144,27 @@
       "message": "This isn't a package-lock.json (no lockfileVersion field)."
     },
     {
-      "name": "a lockfile v1",
+      "name": "a lockfile v1 (npm 6)",
       "slot": "lockfile",
       "fileName": "package-lock.json",
       "text": "{\"name\":\"old-app\",\"lockfileVersion\":1,\"requires\":true,\"dependencies\":{}}",
-      "message": "Lockfile version 1 isn't supported yet. Run npm install with npm 7 or later to update it."
+      "message": null,
+      "lockfileVersion": 1
+    },
+    {
+      "name": "a lockfile v1 with no packages at all (npm 6 leaves the section out)",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"name\":\"empty-app\",\"version\":\"1.0.0\",\"lockfileVersion\":1}",
+      "message": null,
+      "lockfileVersion": 1
+    },
+    {
+      "name": "a lockfile v1 whose dependencies is not an object",
+      "slot": "lockfile",
+      "fileName": "package-lock.json",
+      "text": "{\"lockfileVersion\":1,\"dependencies\":[\"lodash\"]}",
+      "message": "This isn't a valid package-lock.json (no \"dependencies\" section)."
     },
     {
       "name": "a lockfile without a packages section",

@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type DragEvent } from 'react'
 import { startScan, type ScanSummary } from '../api/projects'
 import { formatFileSize } from '../format'
-import { checkChosenFile, type Slot } from '../scan-files'
+import { checkChosenFile, LOCKFILE_V1_NEEDS_MANIFEST, type Slot } from '../scan-files'
 import { primaryButton } from './button-styles'
 import { FormAlert } from './form'
 
@@ -53,6 +53,12 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
     if (!files.lockfile) {
       setErrors((current) => ({ ...current, lockfile: 'Choose your package-lock.json file.' }))
       cards.current.lockfile?.focus()
+      return
+    }
+    const lockfileCheck = checked.lockfile
+    if (!files.manifest && lockfileCheck?.status === 'done' && lockfileCheck.lockfileVersion === 1) {
+      setErrors((current) => ({ ...current, manifest: LOCKFILE_V1_NEEDS_MANIFEST }))
+      cards.current.manifest?.focus()
       return
     }
     setBusy(true)

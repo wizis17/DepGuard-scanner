@@ -93,13 +93,13 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     expect(await store.get(missing, alice)).toBeNull();
     expect(await store.update(missing, alice, { name: "x" })).toBeNull();
     expect(await store.delete(missing, alice)).toBe(false);
-    expect(await store.addScan(missing, alice, { sourceFileName: "package-lock.json" })).toBeNull();
+    expect(await store.addScan(missing, alice, { sourceFileName: "package-lock.json", dependencies: [] })).toBeNull();
   });
 
   it("queues a PENDING scan on the owner's project", async () => {
     const project = await store.create(alice, { name: "shop-api", description: null });
 
-    const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json" });
+    const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: [] });
 
     expect(scan).toEqual({
       id: expect.any(String),
@@ -114,7 +114,55 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
   it("never queues a scan on another user's project", async () => {
     const project = await store.create(alice, { name: "shop-api", description: null });
 
-    expect(await store.addScan(project.id, bob, { sourceFileName: "package-lock.json" })).toBeNull();
+    expect(
+      await store.addScan(project.id, bob, { sourceFileName: "package-lock.json", dependencies: [dependency("lodash", 0)] }),
+    ).toBeNull();
     expect(await prisma.scan.count({ where: { projectId: project.id } })).toBe(0);
+    expect(await prisma.dependency.count({ where: { scan: { projectId: project.id } } })).toBe(0);
+  });
+
+  it("saves the lockfile's packages with the scan (tracker 7.1)", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+
+    const scan = await store.addScan(project.id, alice, {
+      sourceFileName: "package-lock.json",
+      dependencies: [
+        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
+        { name: "ms", version: "2.0.0", isDirect: false, isDev: true, path: "node_modules/debug/node_modules/ms" },
+      ],
+    });
+
+    const rows = await prisma.dependency.findMany({
+      where: { scanId: scan!.id },
+      orderBy: { packageName: "asc" },
+      select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true },
+    });
+    expect(rows).toEqual([
+      { packageName: "lodash", ecosystem: "npm", version: "4.17.20", isDirect: true, isDev: false, lockfilePath: "node_modules/lodash" },
+      { packageName: "ms", ecosystem: "npm", version: "2.0.0", isDirect: false, isDev: true, lockfilePath: "node_modules/debug/node_modules/ms" },
+    ]);
+  });
+
+  it("saves a lockfile with more packages than PostgreSQL takes in one statement", async () => {
+    const project = await store.create(alice, { name: "monorepo", description: null });
+    // 7 values per row; 10,000 rows is 70,000, over PostgreSQL's 65,535 parameter limit.
+    const many = Array.from({ length: 10_000 }, (_, i) => dependency(`pkg-${i}`, i));
+
+    const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: many });
+
+    expect(await prisma.dependency.count({ where: { scanId: scan!.id } })).toBe(10_000);
+  });
+
+  it("deletes the scan's packages together with the project", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+    await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: [dependency("lodash", 0)] });
+
+    await store.delete(project.id, alice);
+
+    expect(await prisma.dependency.count({ where: { scan: { projectId: project.id } } })).toBe(0);
   });
 });
+
+function dependency(name: string, i: number) {
+  return { name, version: `1.0.${i}`, isDirect: i % 2 === 0, isDev: false, path: `node_modules/${name}` };
+}
