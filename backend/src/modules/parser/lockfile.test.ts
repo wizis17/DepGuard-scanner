@@ -288,6 +288,80 @@ describe("parseLockfile — lockfile v1, the npm 6 dependencies tree (tracker 7.
   });
 });
 
+describe("parseLockfile — edge cases (tracker 8.1)", () => {
+  it.each([
+    ["git over ssh", "git+ssh://git@github.com/jonschlinkert/is-number.git#98e8ff1da1a89f93d1397a24d7413ed15421c139"],
+    ["git over https", "git+https://github.com/someone/fork.git#0123abc"],
+    ["a GitHub shortcut", "github:someone/fork#0123abc"],
+    ["a local tarball", "file:vendor/left-pad-1.3.0.tgz"],
+  ])("reports a package installed from %s as unchecked: its version number isn't an npm release", (_label, resolved) => {
+    const { dependencies, skipped } = parseLockfile(
+      lock({ "": { dependencies: { fork: "*" } }, "node_modules/fork": { version: "7.0.0", resolved } }),
+    );
+
+    expect(dependencies).toEqual([]);
+    expect(skipped).toEqual([{ path: "node_modules/fork", reason: "not from the npm registry" }]);
+  });
+
+  it("checks packages from the public registry, a private registry, or bundled inside another package", () => {
+    const { dependencies, skipped } = parseLockfile(
+      lock({
+        "node_modules/public": { version: "1.0.0", resolved: "https://registry.npmjs.org/public/-/public-1.0.0.tgz" },
+        "node_modules/private": { version: "2.0.0", resolved: "https://npm.example.com/private/-/private-2.0.0.tgz" },
+        "node_modules/public/node_modules/bundled": { version: "3.0.0", inBundle: true },
+      }),
+    );
+
+    expect(dependencies.map((d) => `${d.name}@${d.version}`)).toEqual(["public@1.0.0", "private@2.0.0", "bundled@3.0.0"]);
+    expect(skipped).toEqual([]);
+  });
+
+  it.each([
+    ["dev", { dev: true }, true],
+    ["dev and optional (an optional dependency of a dev dependency)", { dev: true, optional: true }, true],
+    ["devOptional (also an optional dependency of a production package, so it ships)", { devOptional: true }, false],
+    ["optional", { optional: true }, false],
+    ["peer (installed by npm for another package)", { peer: true }, false],
+  ])("marks a %s package's dev flag correctly", (_label, flags, isDev) => {
+    const { dependencies } = parseLockfile(lock({ "node_modules/x": { version: "1.0.0", ...flags } }));
+    expect(dependencies[0]?.isDev).toBe(isDev);
+  });
+
+  it("reads a scoped package nested inside another scoped package", () => {
+    const { dependencies } = parseLockfile(
+      lock({
+        "": { dependencies: { "@a/outer": "1.0.0" } },
+        "node_modules/@a/outer": { version: "1.0.0" },
+        "node_modules/@a/outer/node_modules/@b/inner": { version: "2.0.0" },
+      }),
+    );
+
+    expect(dependencies.map((d) => [d.name, d.isDirect])).toEqual([
+      ["@a/outer", true],
+      ["@b/inner", false],
+    ]);
+  });
+
+  it("reports an entry with an empty package name as malformed", () => {
+    const { dependencies, skipped } = parseLockfile(lock({ "node_modules/": { version: "1.0.0" }, "node_modules/a/node_modules/": { version: "1.0.0" } }));
+
+    expect(dependencies).toEqual([]);
+    expect(skipped).toEqual([
+      { path: "node_modules/", reason: "malformed entry" },
+      { path: "node_modules/a/node_modules/", reason: "malformed entry" },
+    ]);
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["a number", 1],
+    ["null", null],
+  ])("reports a version that is %s as missing", (_label, version) => {
+    const { skipped } = parseLockfile(lock({ "node_modules/x": { version } }));
+    expect(skipped).toEqual([{ path: "node_modules/x", reason: "missing version" }]);
+  });
+});
+
 describe("parseLockfile — real fixture", () => {
   it("lists every installed package with its exact version, direct/transitive and dev flags", () => {
     const { dependencies: deps } = parseLockfile(fixture("npm-basic"));
@@ -299,6 +373,41 @@ describe("parseLockfile — real fixture", () => {
       { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
       { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
     ]);
+  });
+
+  it("reads a real lockfile v2 from its packages section, with the same result as v3", () => {
+    // v2 also carries the old v1 tree; the "packages" map is the one npm itself reads.
+    expect(parseLockfile(fixture("npm-v2"))).toEqual(parseLockfile(fixture("npm-basic")));
+    expect(parseLockfile(fixture("npm-v2")).dependencies).toHaveLength(4);
+  });
+
+  it("handles a peer installed by npm, a devOptional package, a git dependency and a scoped alias (real npm 11 output)", () => {
+    const { dependencies, skipped } = parseLockfile(fixture("npm-edge-cases"));
+
+    // Hand-checked against test-fixtures/npm-edge-cases (see its README entry). None is dev-only:
+    // pg-cloudflare is a devDependency, but also an optional dependency of pg, so it ships.
+    expect(dependencies.map((d) => `${d.name}@${d.version}${d.isDirect ? " direct" : ""}${d.isDev ? " dev" : ""}`)).toEqual([
+      "js-tokens@4.0.0",
+      "loose-envify@1.4.0",
+      "pg@8.13.1 direct",
+      "pg-cloudflare@1.1.1 direct",
+      "pg-connection-string@2.14.1",
+      "pg-int8@1.0.1",
+      "pg-pool@3.14.0",
+      "pg-protocol@1.16.1",
+      "pg-types@2.2.0",
+      "pgpass@1.0.6",
+      "postgres-array@2.0.0",
+      "postgres-bytea@1.0.1",
+      "postgres-date@1.0.7",
+      "postgres-interval@1.2.0",
+      "react@18.3.1",
+      "react-dom@18.3.1 direct",
+      "scheduler@0.23.2",
+      "@types/ms@0.7.34 direct",
+      "xtend@4.0.2",
+    ]);
+    expect(skipped).toEqual([{ path: "node_modules/is-number", reason: "not from the npm registry" }]);
   });
 
   it("reads a real npm 6 lockfile (v1) together with its package.json", () => {

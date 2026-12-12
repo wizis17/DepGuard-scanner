@@ -1,0 +1,15 @@
+{
+  "name": "fixture-npm-edge-cases",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DepGuard test fixture: real npm output for parser edge cases (tracker 8.1): a peer dependency npm installs by itself, an optional dependency that is also a dev dependency (devOptional), a dependency from git, and a scoped alias.",
+  "dependencies": {
+    "is-number": "github:jonschlinkert/is-number#7.0.0",
+    "pg": "8.13.1",
+    "react-dom": "18.3.1",
+    "types-node-alias": "npm:@types/ms@0.7.34"
+  },
+  "devDependencies": {
+    "pg-cloudflare": "1.1.1"
+  }
+}

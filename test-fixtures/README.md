@@ -62,3 +62,24 @@ A v1 lockfile is a nested `dependencies` tree with no entry for the project itse
 | `lodash` | 4.17.15 | `node_modules/old-lodash` | yes | no | npm alias (`"old-lodash": "npm:lodash@4.17.15"`): v1 writes the version as `npm:lodash@4.17.15` |
 
 **Expected parser output:** these 6 packages, with nothing skipped.
+
+### `npm-v2`
+
+Generated 2026-12-12 with npm 11.17.0 and `--lockfile-version 2`. The same project as `npm-basic`, written in the format npm 7 and 8 used by default: the `packages` map plus the old v1 `dependencies` tree, kept for npm 6. The parser reads only `packages`, the part npm itself reads (tracker 8.1).
+
+**Expected parser output:** exactly the same as `npm-basic`: 4 packages, nothing skipped.
+
+### `npm-edge-cases`
+
+Generated 2026-12-12 with npm 11.17.0, lockfileVersion 3. Real npm output for parser edge cases (tracker 8.1); 20 entries.
+
+| Package | What npm wrote | Expected |
+| --- | --- | --- |
+| `is-number` 7.0.0 | Declared as `github:jonschlinkert/is-number#7.0.0`; `resolved` is `git+ssh://…#98e8ff1…` | **Skipped**, "not from the npm registry": the version comes from the repository's own `package.json`, so the code may differ from the npm release `7.0.0` |
+| `pg-cloudflare` 1.1.1 | `devOptional: true` | Direct, **not dev**: it is a devDependency, but also an optional dependency of `pg`, so it ships in production |
+| `react` 18.3.1 | `peer: true` | Transitive, not dev: npm installed it by itself because `react-dom` needs it as a peer |
+| `@types/ms` 0.7.34 | Key `node_modules/types-node-alias`, `name: "@types/ms"` | Direct, under its real scoped name |
+| `pg`, `react-dom` | | Direct |
+| the 13 others (`pg-*`, `postgres-*`, `js-tokens`, `loose-envify`, `scheduler`, `xtend`) | | Transitive |
+
+**Expected parser output:** 19 packages; `node_modules/is-number` in the skipped list.
