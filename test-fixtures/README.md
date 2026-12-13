@@ -62,3 +62,32 @@ A v1 lockfile is a nested `dependencies` tree with no entry for the project itse
 | `lodash` | 4.17.15 | `node_modules/old-lodash` | yes | no | npm alias (`"old-lodash": "npm:lodash@4.17.15"`): v1 writes the version as `npm:lodash@4.17.15` |
 
 **Expected parser output:** these 6 packages, with nothing skipped.
+
+### `npm-v2`
+
+Generated 2026-12-12 with npm 11.17.0 and `--lockfile-version 2`. The same project as `npm-basic`, written in the format npm 7 and 8 used by default: the `packages` map plus the old v1 `dependencies` tree, kept for npm 6. The parser reads only `packages`, the part npm itself reads (tracker 8.1).
+
+**Expected parser output:** exactly the same as `npm-basic`: 4 packages, nothing skipped.
+
+### `npm-edge-cases`
+
+Generated 2026-12-12 with npm 11.17.0, lockfileVersion 3. Real npm output for parser edge cases (tracker 8.1); 20 entries.
+
+| Package | What npm wrote | Expected |
+| --- | --- | --- |
+| `is-number` 7.0.0 | Declared as `github:jonschlinkert/is-number#7.0.0`; `resolved` is `git+ssh://…#98e8ff1…` | **Skipped**, "not from the npm registry": the version comes from the repository's own `package.json`, so the code may differ from the npm release `7.0.0` |
+| `pg-cloudflare` 1.1.1 | `devOptional: true` | Direct, **not dev**: it is a devDependency, but also an optional dependency of `pg`, so it ships in production |
+| `react` 18.3.1 | `peer: true` | Transitive, not dev: npm installed it by itself because `react-dom` needs it as a peer |
+| `@types/ms` 0.7.34 | Key `node_modules/types-node-alias`, `name: "@types/ms"` | Direct, under its real scoped name |
+| `pg`, `react-dom` | | Direct |
+| the 13 others (`pg-*`, `postgres-*`, `js-tokens`, `loose-envify`, `scheduler`, `xtend`) | | Transitive |
+
+**Expected parser output:** 19 packages; `node_modules/is-number` in the skipped list.
+
+### `npm-out-of-sync`
+
+Made 2026-12-12 with npm 11.17.0, lockfileVersion 3. The lockfile is real npm output for `debug` 2.6.9, `lodash` 4.17.20 and `ms` 2.0.0 (dependencies) and `@types/ms` 0.7.34 (devDependencies). Afterwards `package.json` was edited **without** running `npm install`, as happens in real projects: `express` added, `lodash` raised to `^4.17.21`, `debug` removed, `ms` moved to devDependencies. It tests the package.json check (tracker 8.2).
+
+npm itself refuses this pair: `npm ci` stops with "can only install packages when your package.json and package-lock.json … are in sync", listing `Missing: express@… from lock file` and `Invalid: lock file's lodash@4.17.20 does not satisfy lodash@…`.
+
+**Expected warnings** (one per package, by name): `debug` is in the lockfile but no longer in package.json; `express` is in package.json but not in the lockfile; `lodash`: package.json asks for `^4.17.21`, the lockfile has 4.17.20; `ms` is in devDependencies in package.json but in dependencies in the lockfile. The parser output is unchanged: the lockfile's 4 packages.

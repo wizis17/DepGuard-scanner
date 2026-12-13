@@ -96,13 +96,29 @@ export interface ScanFiles {
   manifest: File | null
 }
 
+/** Something about the uploaded files that doesn't stop the scan (tracker 8.2). */
+export interface ScanWarning {
+  /** The package it is about; null when it is about the files themselves. */
+  package: string | null
+  message: string
+}
+
+export interface QueuedScan {
+  scan: ScanSummary
+  /** E.g. package.json no longer matches the lockfile. Empty when all is well. */
+  warnings: ScanWarning[]
+}
+
 /** Uploads package-lock.json (and package.json if given); 202 means the scan is queued. */
 export function startScan(projectId: string, { lockfile, manifest }: ScanFiles, fetchImpl: typeof fetch = fetch) {
   const form = new FormData()
   form.append('lockfile', lockfile)
   if (manifest) form.append('manifest', manifest)
   // No Content-Type: the browser adds multipart/form-data with the boundary.
-  return request(fetchImpl, `${projectUrl(projectId)}/scans`, { method: 'POST', body: form }, (body) => body.scan as ScanSummary)
+  return request(fetchImpl, `${projectUrl(projectId)}/scans`, { method: 'POST', body: form }, (body): QueuedScan => ({
+    scan: body.scan as ScanSummary,
+    warnings: Array.isArray(body.warnings) ? (body.warnings as ScanWarning[]) : [],
+  }))
 }
 
 export function deleteProject(id: string, fetchImpl: typeof fetch = fetch) {

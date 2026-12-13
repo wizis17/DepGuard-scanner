@@ -10,6 +10,7 @@ import type { SessionTokens } from "../auth/token.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
 import { requireOwner } from "../ownership/require-owner.js";
 import { LockfileParseError, readLockfile, type ParsedLockfile } from "../parser/lockfile.js";
+import { compareWithManifest } from "../parser/manifest-check.js";
 import type { ProjectChanges, ProjectStore } from "./project-store.js";
 
 export interface ProjectsOptions {
@@ -113,6 +114,9 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
       return sendInvalid(res, [{ field: "lockfile", message: error.message }]);
     }
     const { dependencies, skipped } = parsed;
+    // Tracker 8.2: a package.json that no longer matches the lockfile doesn't stop the scan,
+    // but the user is told the result may be out of date.
+    const warnings = manifestCheck?.ok ? compareWithManifest(lockfileCheck.json, manifestCheck.json) : [];
     const scan = await store.addScan(req.params.projectId as string, res.locals.userId!, {
       sourceFileName: displayFileName(lockfile.originalname),
       dependencies,
@@ -126,6 +130,7 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
         // Entries that can't be checked are reported, never hidden (guide D8).
         skipped,
       },
+      warnings,
     });
   });
 

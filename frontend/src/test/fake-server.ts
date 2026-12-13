@@ -197,7 +197,9 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
         completedAt: null,
       }
       project.scans.unshift(scan)
-      return json(202, { scan })
+      // Same shape as the API. The package.json check (tracker 8.2) runs only on the server;
+      // page tests that need warnings override this answer.
+      return json(202, { scan, inventory: { packages: 0, direct: 0, skipped: [] }, warnings: [] })
     },
   }
 

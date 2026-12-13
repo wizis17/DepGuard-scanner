@@ -35,6 +35,8 @@ interface PackageEntry {
   /** Only present when it differs from the folder name, e.g. npm aliases. */
   name?: unknown;
   version?: unknown;
+  /** Where npm got it: a registry tarball URL, "git+ssh://…#sha", "file:…"; absent when bundled. */
+  resolved?: unknown;
   dev?: unknown;
   link?: unknown;
   dependencies?: unknown;
@@ -47,6 +49,10 @@ const NODE_MODULES = "node_modules/";
 
 /** "git+https:", "github:", "https:", "file:" — a source instead of a version number. */
 const URL_LIKE = /^[a-z][a-z0-9+.-]*:/i;
+
+/** A "resolved" source other than an http(s) registry tarball: git, a GitHub shortcut, a local file. */
+const isOffRegistry = (resolved: unknown) =>
+  typeof resolved === "string" && URL_LIKE.test(resolved) && !/^https?:/i.test(resolved);
 
 /**
  * Lockfile v1 doesn't store install paths; they are built from the nesting, and each level makes
@@ -128,7 +134,8 @@ export function readLockfile(json: Record<string, unknown>, manifest?: Record<st
   for (const [path, value] of Object.entries(packages)) {
     // Root project and workspace source folders are the user's own code.
     if (!path.includes(NODE_MODULES)) continue;
-    if (!isObject(value)) {
+    // "node_modules/" with no package name after it (tracker 8.1).
+    if (!isObject(value) || path.endsWith(NODE_MODULES)) {
       skipped.push({ path, reason: "malformed entry" });
       continue;
     }
@@ -139,9 +146,11 @@ export function readLockfile(json: Record<string, unknown>, manifest?: Record<st
       skipped.push({ path, reason: "missing version" });
       continue;
     }
-    // Lockfile v1 writes git and tarball sources as the version ("git+https://…#sha"). There is
-    // no npm version to look up, so the package is reported as unchecked.
-    if (URL_LIKE.test(entry.version)) {
+    // Lockfile v1 writes git and tarball sources as the version ("git+https://…#sha"); v2/v3 put
+    // them in "resolved" and copy the version from the package's own package.json. Either way the
+    // code may differ from the npm release with that number, so the package is reported as
+    // unchecked (tracker 8.1). Registry tarballs (https:, public or private) are checked.
+    if (URL_LIKE.test(entry.version) || isOffRegistry(entry.resolved)) {
       skipped.push({ path, reason: "not from the npm registry" });
       continue;
     }

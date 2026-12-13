@@ -90,6 +90,44 @@ describe('scan upload on the project page', () => {
     expect(sent).toEqual(['lockfile', 'manifest'])
   })
 
+  it('queues the scan but says when package.json and the lockfile do not match (tracker 8.2)', async () => {
+    const { server, user } = await openProject()
+    const warnings = [
+      { package: 'express', message: '"express" is in package.json but not in the lockfile, so it wasn\'t scanned.' },
+      { package: 'lodash', message: '"lodash": package.json asks for ^4.17.21, but the lockfile has 4.17.20.' },
+    ]
+    server.override('POST /api/projects/:id/scans', () =>
+      server.json(202, {
+        scan: { id: 's1', status: 'PENDING', sourceFileName: 'package-lock.json', createdAt: new Date().toISOString(), completedAt: null },
+        inventory: { packages: 4, direct: 3, skipped: [] },
+        warnings,
+      }),
+    )
+
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE))
+    await pick(user, 'manifest', jsonFile('package.json', MANIFEST))
+    await user.click(startButton())
+
+    await scanQueued()
+    const box = screen.getByRole('note', { name: "package.json and package-lock.json don't match" })
+    expect(within(box).getAllByRole('listitem').map((item) => item.textContent)).toEqual(warnings.map((w) => w.message))
+    expect(box).toHaveTextContent('The scan uses package-lock.json. Run npm install, then upload both files again')
+
+    // Choosing the next files clears the old warnings.
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE))
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('shows no warning box when the files match', async () => {
+    const { user } = await openProject()
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE))
+    await pick(user, 'manifest', jsonFile('package.json', MANIFEST))
+    await user.click(startButton())
+
+    await scanQueued()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('shows the size and lockfile version of a good lockfile', async () => {
     const { user } = await openProject()
     await pick(user, 'lockfile', fileOfSize('package-lock.json', 212 * 1024))
