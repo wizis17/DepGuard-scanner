@@ -23,5 +23,5 @@ export function buildTestApp(overrides: Partial<AppOptions> = {}) {
     scans: { store: projects.scans, ownership: projects.ownership },
     ...overrides,
   };
-  return { app: createApp(options), users: memory.users, options };
+  return { app: createApp(options), users: memory.users, options, projects };
 }

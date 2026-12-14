@@ -63,18 +63,20 @@ model Project {
 }
 
 model Scan {
-  id             String        @id @default(uuid())
-  projectId      String
-  status         ScanStatus    @default(PENDING)
-  sourceFileName String
-  errorMessage   String?
-  createdAt      DateTime      @default(now())
-  startedAt      DateTime?
-  completedAt    DateTime?
-  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  dependencies   Dependency[]
-  findings       ScanFinding[]
-  reports        Report[]
+  id               String        @id @default(uuid())
+  projectId        String
+  status           ScanStatus    @default(PENDING)
+  sourceFileName   String
+  errorMessage     String?
+  createdAt        DateTime      @default(now())
+  startedAt        DateTime?
+  completedAt      DateTime?
+  skippedEntries   Json          @default("[]") // lockfile entries the parser couldn't check: [{ path, reason }] (tracker 9.3)
+  manifestWarnings Json          @default("[]") // package.json vs lockfile warnings: [{ package, message }] (tracker 8.2, 9.3)
+  project          Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dependencies     Dependency[]
+  findings         ScanFinding[]
+  reports          Report[]
 
   @@index([projectId, createdAt])
   @@map("scans")
@@ -82,16 +84,17 @@ model Scan {
 
 // Stored per scan so each historical scan keeps the exact versions seen at that time.
 model Dependency {
-  id           String        @id @default(uuid())
-  scanId       String
-  packageName  String
-  ecosystem    String        @default("npm")
-  version      String
-  isDirect     Boolean
-  isDev        Boolean       @default(false)
-  lockfilePath String? // e.g. "node_modules/a/node_modules/b"
-  scan         Scan          @relation(fields: [scanId], references: [id], onDelete: Cascade)
-  findings     ScanFinding[]
+  id              String        @id @default(uuid())
+  scanId          String
+  packageName     String
+  ecosystem       String        @default("npm")
+  version         String
+  isDirect        Boolean
+  isDev           Boolean       @default(false)
+  lockfilePath    String? // e.g. "node_modules/a/node_modules/b"
+  uncheckedReason String? // why OSV gave no usable answer for it (tracker 9.3); null = checked, or the scan hasn't run yet
+  scan            Scan          @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  findings        ScanFinding[]
 
   @@index([scanId])
   @@index([packageName, version])

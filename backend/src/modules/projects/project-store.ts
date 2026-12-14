@@ -1,5 +1,6 @@
 import type { ScanStatus } from "../../generated/prisma/enums.js";
-import type { LockfileDependency } from "../parser/lockfile.js";
+import type { LockfileDependency, SkippedEntry } from "../parser/lockfile.js";
+import type { ManifestWarning } from "../parser/manifest-check.js";
 
 export interface ProjectSummary {
   id: string;
@@ -36,6 +37,10 @@ export interface NewScan {
   sourceFileName: string;
   /** Packages read from the lockfile; saved with the scan in the same transaction (tracker 7.1). */
   dependencies: LockfileDependency[];
+  /** Lockfile entries that can't be checked; kept so the finished scan can say it is PARTIAL (tracker 9.3). */
+  skipped?: SkippedEntry[];
+  /** Where package.json and the lockfile disagree (tracker 8.2); kept with the scan. */
+  warnings?: ManifestWarning[];
 }
 
 /**

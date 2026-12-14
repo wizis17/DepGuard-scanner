@@ -56,7 +56,24 @@ describe.skipIf(!url)("Prisma scan store (real database)", () => {
       isDirect: true,
       isDev: true,
       path: "node_modules/@types/ms",
+      uncheckedReason: null,
     });
+  });
+
+  it("says why a package couldn't be checked, once the scan run has recorded it (tracker 9.3)", async () => {
+    await prisma.dependency.updateMany({
+      where: { scanId, packageName: "ansi" },
+      data: { uncheckedReason: "OSV answered HTTP 503" },
+    });
+
+    const list = await scans.listDependencies(scanId, alice);
+
+    expect(list?.map((d) => [d.name, d.uncheckedReason])).toEqual([
+      ["@types/ms", null],
+      ["ansi", "OSV answered HTTP 503"],
+      ["zod", null],
+      ["zod", null],
+    ]);
   });
 
   it("returns null for another user's scan and for an unknown id", async () => {

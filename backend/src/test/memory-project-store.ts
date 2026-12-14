@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import type { SkippedEntry } from "../modules/parser/lockfile.js";
+import type { ManifestWarning } from "../modules/parser/manifest-check.js";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
 import { compareDependencies, type DependencyRow, type ScanStore } from "../modules/scans/scan-store.js";
@@ -18,8 +20,11 @@ const summary = (row: Row): ProjectSummary => ({ ...row.project, lastScanAt: row
  */
 export function createMemoryProjectStore() {
   const rows = new Map<string, Row>();
-  /** Scan id → its project id and packages. Deleting a project hides its scans, like the cascade. */
-  const scanRows = new Map<string, { projectId: string; dependencies: DependencyRow[] }>();
+  /** Scan id → its project id, packages, skipped entries and warnings. Deleting a project hides its scans, like the cascade. */
+  const scanRows = new Map<
+    string,
+    { projectId: string; dependencies: DependencyRow[]; skipped: SkippedEntry[]; warnings: ManifestWarning[] }
+  >();
   let counter = 0;
 
   const mine = (id: string, userId: string) => {
@@ -64,7 +69,7 @@ export function createMemoryProjectStore() {
     async delete(id, userId) {
       return mine(id, userId) ? rows.delete(id) : false;
     },
-    async addScan(projectId, userId, { sourceFileName, dependencies }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
       const row = mine(projectId, userId);
       if (!row) return null;
       const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null };
@@ -78,7 +83,10 @@ export function createMemoryProjectStore() {
           isDirect,
           isDev,
           path,
+          uncheckedReason: null,
         })),
+        skipped: structuredClone(skipped),
+        warnings: structuredClone(warnings),
       });
       return { ...scan };
     },
@@ -99,5 +107,11 @@ export function createMemoryProjectStore() {
     },
   };
 
-  return { store, scans, ownership };
+  /** What was saved with a scan besides its packages, for tests to check. */
+  const savedScan = (scanId: string) => {
+    const scan = scanRows.get(scanId);
+    return scan ? { skipped: structuredClone(scan.skipped), warnings: structuredClone(scan.warnings) } : undefined;
+  };
+
+  return { store, scans, ownership, savedScan };
 }
