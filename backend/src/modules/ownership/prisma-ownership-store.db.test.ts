@@ -41,7 +41,8 @@ describe.skipIf(!url)("Prisma ownership store (real database)", () => {
     prisma = connectTestDb(url!);
     store = createPrismaOwnershipStore(prisma);
     const tag = randomUUID().slice(0, 8);
-    vulnerabilityId = (await prisma.vulnerability.create({ data: { osvId: `TEST-OWNERSHIP-${tag}` } })).id;
+    const osvId = `TEST-OWNERSHIP-${tag}`;
+    vulnerabilityId = (await prisma.vulnerability.create({ data: { osvId, record: { id: osvId, modified: "2026-01-01T00:00:00Z" } } })).id;
     alice = await userWithTree("Alice", tag);
     bob = await userWithTree("Bob", tag);
   });

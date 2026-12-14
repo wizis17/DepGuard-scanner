@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import type { ProjectStore, ProjectSummary } from "./project-store.js";
 
 const summaryFields = {
@@ -61,13 +61,21 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
       return count > 0;
     },
 
-    async addScan(projectId, userId, { sourceFileName, dependencies }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
       // One transaction, so the project can't be deleted between the check and the insert,
       // and a scan is never saved with only some of its packages.
       return prisma.$transaction(async (tx) => {
         const project = await tx.project.findFirst({ where: { id: projectId, userId }, select: { id: true } });
         if (!project) return null;
-        const scan = await tx.scan.create({ data: { projectId, sourceFileName }, select: scanFields });
+        const scan = await tx.scan.create({
+          data: {
+            projectId,
+            sourceFileName,
+            skippedEntries: skipped as unknown as Prisma.InputJsonValue,
+            manifestWarnings: warnings as unknown as Prisma.InputJsonValue,
+          },
+          select: scanFields,
+        });
         await tx.dependency.createMany({
           data: dependencies.map((d) => ({
             scanId: scan.id,

@@ -121,6 +121,21 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     expect(await prisma.dependency.count({ where: { scan: { projectId: project.id } } })).toBe(0);
   });
 
+  it("keeps the skipped lockfile entries and package.json warnings with the scan (tracker 9.3)", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+    const skipped = [{ path: "node_modules/is-number", reason: "not from the npm registry" }];
+    const warnings = [
+      { package: null, message: 'package.json is for "a", but the lockfile is for "b". Check that both files come from the same project.' },
+      { package: "express", message: "\"express\" is in package.json but not in the lockfile, so it wasn't scanned." },
+    ];
+
+    const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: [], skipped, warnings });
+
+    const row = await prisma.scan.findUniqueOrThrow({ where: { id: scan!.id } });
+    expect(row.skippedEntries).toEqual(skipped);
+    expect(row.manifestWarnings).toEqual(warnings);
+  });
+
   it("saves the lockfile's packages with the scan (tracker 7.1)", async () => {
     const project = await store.create(alice, { name: "shop-api", description: null });
 

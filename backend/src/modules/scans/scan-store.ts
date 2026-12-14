@@ -7,6 +7,8 @@ export interface DependencyRow {
   isDev: boolean;
   /** Where the lockfile puts it, e.g. "node_modules/a/node_modules/b". */
   path: string | null;
+  /** Why OSV gave no usable answer for this package (tracker 9.3); null if it was checked or the scan hasn't run yet. */
+  uncheckedReason: string | null;
 }
 
 /** Like ProjectStore: every method takes the signed-in user's id and only sees that user's data. */

@@ -120,6 +120,9 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
     const scan = await store.addScan(req.params.projectId as string, res.locals.userId!, {
       sourceFileName: displayFileName(lockfile.originalname),
       dependencies,
+      // Kept with the scan: skipped entries make the finished scan PARTIAL (tracker 9.3).
+      skipped,
+      warnings,
     });
     if (!scan) return void res.status(404).json({ error: "Not found" }); // deleted since the check
     res.status(202).json({

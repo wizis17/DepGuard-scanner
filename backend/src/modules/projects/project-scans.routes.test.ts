@@ -73,10 +73,10 @@ describe("POST /api/projects/:projectId/scans", () => {
     const id = expect.stringMatching(/^[0-9a-f-]{36}$/);
     expect(deps.body).toEqual({
       dependencies: [
-        { id, name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms" },
-        { id, name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
-        { id, name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
-        { id, name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
+        { id, name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms", uncheckedReason: null },
+        { id, name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug", uncheckedReason: null },
+        { id, name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash", uncheckedReason: null },
+        { id, name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms", uncheckedReason: null },
       ],
     });
   });
@@ -106,6 +106,29 @@ describe("POST /api/projects/:projectId/scans", () => {
     expect(res.status).toBe(202);
     expect(res.body.warnings.map((w: { package: string }) => w.package)).toEqual(["debug", "express", "lodash", "ms"]);
     expect(res.body.warnings[1].message).toBe("\"express\" is in package.json but not in the lockfile, so it wasn't scanned.");
+  });
+
+  it("keeps the skipped entries and package.json warnings with the scan, so the scan run can report them (tracker 9.3)", async () => {
+    const { alice, projects } = await aliceAndBob();
+    const project = await createProject(alice);
+
+    const edgeCases = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", fixture("npm-edge-cases/package-lock.json"), "package-lock.json")
+      .attach("manifest", fixture("npm-edge-cases/package.json"), "package.json");
+    const outOfSync = await alice
+      .post(scansUrl(project.id))
+      .attach("lockfile", fixture("npm-out-of-sync/package-lock.json"), "package-lock.json")
+      .attach("manifest", fixture("npm-out-of-sync/package.json"), "package.json");
+
+    expect(projects.savedScan(edgeCases.body.scan.id)).toMatchObject({
+      skipped: [{ path: "node_modules/is-number", reason: "not from the npm registry" }],
+      warnings: [],
+    });
+    const saved = projects.savedScan(outOfSync.body.scan.id);
+    expect(saved?.skipped).toEqual([]);
+    expect(saved?.warnings.map((w) => w.package)).toEqual(["debug", "express", "lodash", "ms"]);
+    expect(saved?.warnings).toEqual(outOfSync.body.warnings);
   });
 
   it("gives no warnings for a matching pair, or for a lockfile alone", async () => {
