@@ -25,7 +25,7 @@ Generated 2026-11-26 with npm 11.17.0, lockfileVersion 3.
 
 **Expected parser output:** these 4 packages, with nothing skipped.
 
-**Expected scan findings:** to be recorded once the OSV client exists (week 9). Write down the OSV query date next to them, because advisory data changes over time.
+**OSV lookup (`querybatch`, 2026-12-13):** `lodash` 4.17.20 → GHSA-29mw-wpgm-hmr9, GHSA-35jh-r3h4-6jhm, GHSA-r5fr-rjxr-66jc, GHSA-xxjr-mmjv-4gpg. `debug` 2.6.9, `ms` 2.0.0 and `@types/ms` 0.7.34 → none. These are the advisories OSV lists for those versions; the matching engine (week 10) checks each affected range itself before anything is shown as a finding. Advisory data changes over time, so compare against the date above.
 
 ### `npm-workspaces`
 
