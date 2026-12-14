@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createOsvClient, type PackageVersion } from "./osv-client.js";
 
@@ -268,6 +269,76 @@ describe("OSV client: when OSV doesn't answer properly", () => {
   });
 });
 
+/** A real record, fetched from GET /v1/vulns/GHSA-35jh-r3h4-6jhm on 2026-12-15. */
+const lodashRecord = JSON.parse(
+  readFileSync(new URL("../../../../test-fixtures/osv-records/GHSA-35jh-r3h4-6jhm.json", import.meta.url), "utf8"),
+) as Record<string, unknown>;
+
+/** A stand-in for GET /v1/vulns/{id}: unknown ids get 404 "Vulnerability not found", as the real API does. */
+function fakeRecords(records: Record<string, unknown>[], script: (url: string, n: number) => Answer | undefined = () => undefined) {
+  const urls: string[] = [];
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    urls.push(url);
+    const answer = script(url, urls.length);
+    if (answer === "network-error") throw new TypeError("fetch failed");
+    if (answer === "hang") {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      });
+    }
+    if (answer) return answer;
+    const id = decodeURIComponent(url.split("/v1/vulns/")[1] ?? "");
+    const record = records.find((r) => r.id === id);
+    return record ? Response.json(record) : Response.json({ code: 5, message: "Vulnerability not found" }, { status: 404 });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, urls };
+}
+
+describe("OSV client: one full advisory record", () => {
+  it("gets the record from /v1/vulns/{id} and keeps all of it, affected ranges included", async () => {
+    const osv = fakeRecords([lodashRecord]);
+    const result = await createOsvClient({ fetch: osv.fetch, sleep: noWait }).getVulnerability("GHSA-35jh-r3h4-6jhm");
+
+    expect(osv.urls).toEqual(["https://api.osv.dev/v1/vulns/GHSA-35jh-r3h4-6jhm"]);
+    expect(result).toEqual({ ok: true, record: lodashRecord });
+  });
+
+  it("encodes the id, so an id from a response can't point the request at another path", async () => {
+    const osv = fakeRecords([]);
+    await createOsvClient({ fetch: osv.fetch, sleep: noWait }).getVulnerability("a/../querybatch?x=1");
+    expect(osv.urls).toEqual(["https://api.osv.dev/v1/vulns/a%2F..%2Fquerybatch%3Fx%3D1"]);
+  });
+
+  it("reports an id OSV doesn't know (HTTP 404) without asking again", async () => {
+    const osv = fakeRecords([]);
+    const result = await createOsvClient({ fetch: osv.fetch, sleep: noWait }).getVulnerability("GHSA-0000-0000-0000");
+
+    expect(osv.urls).toHaveLength(1);
+    expect(result).toEqual({ ok: false, reason: expect.stringMatching(/HTTP 404/) });
+  });
+
+  it("tries again when OSV is busy, like the batch lookup", async () => {
+    const osv = fakeRecords([lodashRecord], (_url, n) => (n === 1 ? new Response("busy", { status: 503 }) : undefined));
+    const result = await createOsvClient({ fetch: osv.fetch, sleep: noWait }).getVulnerability("GHSA-35jh-r3h4-6jhm");
+
+    expect(osv.urls).toHaveLength(2);
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    ["a record for a different id", { ...lodashRecord, id: "GHSA-29mw-wpgm-hmr9" }],
+    ["no modified date", { ...lodashRecord, modified: undefined }],
+    ["a modified date that isn't a date", { ...lodashRecord, modified: "yesterday" }],
+    ["affected that isn't a list", { ...lodashRecord, affected: "lodash" }],
+    ["aliases that aren't text", { ...lodashRecord, aliases: [2021] }],
+  ])("doesn't trust %s", async (_label, record) => {
+    const osv = fakeRecords([], () => Response.json(record));
+    const result = await createOsvClient({ fetch: osv.fetch, sleep: noWait }).getVulnerability("GHSA-35jh-r3h4-6jhm");
+    expect(result).toEqual({ ok: false, reason: expect.stringMatching(/couldn't read/) });
+  });
+});
+
 /** Talks to the real api.osv.dev. Off by default; run with OSV_LIVE=1. */
 describe.skipIf(!process.env.OSV_LIVE)("OSV client against the real API", () => {
   it("finds lodash 4.17.20's known command-injection advisory and nothing for is-number 7.0.0", async () => {
@@ -277,5 +348,23 @@ describe.skipIf(!process.env.OSV_LIVE)("OSV client against the real API", () => 
     ]);
     expect(lodash?.checked && lodash.vulnerabilities.map((v) => v.id)).toContain("GHSA-35jh-r3h4-6jhm");
     expect(isNumber).toEqual({ checked: true, vulnerabilities: [] });
+  });
+
+  it("gets lodash's advisory record with its CVE id and the range fixed in 4.17.21", async () => {
+    const result = await createOsvClient().getVulnerability("GHSA-35jh-r3h4-6jhm");
+    expect(result).toMatchObject({
+      ok: true,
+      record: {
+        id: "GHSA-35jh-r3h4-6jhm",
+        aliases: ["CVE-2021-23337"],
+        // The advisory also covers lodash-es and other copies of lodash, each in its own entry.
+        affected: expect.arrayContaining([
+          expect.objectContaining({
+            package: expect.objectContaining({ name: "lodash", ecosystem: "npm" }),
+            ranges: [expect.objectContaining({ events: [{ introduced: "0" }, { fixed: "4.17.21" }] })],
+          }),
+        ]),
+      },
+    });
   });
 });

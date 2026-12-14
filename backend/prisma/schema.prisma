@@ -111,6 +111,7 @@ model Vulnerability {
   publishedAt DateTime?
   modifiedAt  DateTime?
   fetchedAt   DateTime      @default(now())
+  record      Json // the whole OSV record as fetched (step 9.2); the columns above are copies for searching and display
   findings    ScanFinding[]
 
   @@map("vulnerabilities")

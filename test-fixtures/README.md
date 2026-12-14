@@ -84,6 +84,16 @@ Generated 2026-12-12 with npm 11.17.0, lockfileVersion 3. Real npm output for pa
 
 **Expected parser output:** 19 packages; `node_modules/is-number` in the skipped list.
 
+### `osv-records/`
+
+Real OSV advisory records, saved exactly as `GET https://api.osv.dev/v1/vulns/{id}` returned them, for tests that must not depend on the network (tracker 9.2, and the matcher in week 10).
+
+| File | Fetched | What it shows |
+| --- | --- | --- |
+| `GHSA-35jh-r3h4-6jhm.json` | 2026-12-15 | Command Injection in lodash (CVE-2021-23337). One advisory listing several packages (`lodash`, `lodash-es`, …), each with its own range (`introduced 0`, `fixed 4.17.21` for lodash); CVSS 3.1 vector; `modified` with nanoseconds |
+
+Never edit these by hand; fetch them again and update the date.
+
 ### `npm-out-of-sync`
 
 Made 2026-12-12 with npm 11.17.0, lockfileVersion 3. The lockfile is real npm output for `debug` 2.6.9, `lodash` 4.17.20 and `ms` 2.0.0 (dependencies) and `@types/ms` 0.7.34 (devDependencies). Afterwards `package.json` was edited **without** running `npm install`, as happens in real projects: `express` added, `lodash` raised to `^4.17.21`, `debug` removed, `ms` moved to devDependencies. It tests the package.json check (tracker 8.2).
