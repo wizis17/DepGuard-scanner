@@ -23,8 +23,13 @@ export function buildTestApp(overrides: Partial<AppOptions> = {}) {
       loginLimit: 100,
       registerLimit: 100,
     },
-    projects: { store: projects.store, ownership: projects.ownership, startScan: (scanId) => void started.push(scanId) },
-    scans: { store: projects.scans, ownership: projects.ownership },
+    projects: {
+      store: projects.store,
+      ownership: projects.ownership,
+      history: projects.history,
+      startScan: (scanId) => void started.push(scanId),
+    },
+    scans: { store: projects.scans, ownership: projects.ownership, history: projects.history },
     ...overrides,
   };
   return { app: createApp(options), users: memory.users, options, projects, started };

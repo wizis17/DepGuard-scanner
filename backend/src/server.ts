@@ -6,6 +6,7 @@ import { createSessionTokens } from "./modules/auth/token.js";
 import { createAdvisoryCache } from "./modules/osv/advisory-cache.js";
 import { createOsvClient } from "./modules/osv/osv-client.js";
 import { createPrismaAdvisoryStore } from "./modules/osv/prisma-advisory-store.js";
+import { createPrismaHistoryStore } from "./modules/history/prisma-history-store.js";
 import { createPrismaOwnershipStore } from "./modules/ownership/prisma-ownership-store.js";
 import { createPrismaProjectStore } from "./modules/projects/prisma-project-store.js";
 import { createPrismaScanRunStore } from "./modules/scans/prisma-scan-run-store.js";
@@ -14,6 +15,7 @@ import { resumeQueuedScans, runInBackground } from "./modules/scans/scan-queue.j
 import { createScanRunner } from "./modules/scans/scan-runner.js";
 
 const ownership = createPrismaOwnershipStore(prisma);
+const history = createPrismaHistoryStore(prisma);
 
 // The scan run (guide §9 steps 6–8): OSV lookup, advisory records, matching, findings (D36).
 const osv = createOsvClient();
@@ -40,11 +42,13 @@ const app = createApp({
   projects: {
     store: createPrismaProjectStore(prisma),
     ownership,
+    history,
     startScan: runInBackground(runner, logError),
   },
   scans: {
     store: createPrismaScanStore(prisma),
     ownership,
+    history,
   },
 });
 
