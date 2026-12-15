@@ -13,6 +13,8 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
   let runs: ScanRunStore;
   let userId: string;
   let projectId: string;
+  const advisory = `TEST-${randomUUID().slice(0, 8)}`;
+  const advisoryIds = [`${advisory}-1`, `${advisory}-2`];
 
   /** A new PENDING scan with lodash and ms, and one skipped lockfile entry. */
   async function newScan() {
@@ -37,11 +39,16 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
     const tag = randomUUID().slice(0, 8);
     userId = (await prisma.user.create({ data: { name: "runner", email: `runner-${tag}@example.test`, passwordHash: "not-a-real-hash" } })).id;
     projectId = (await createPrismaProjectStore(prisma).create(userId, { name: "shop-api", description: null })).id;
+    // Findings point at advisories, which the advisory cache saves before a scan finishes.
+    for (const osvId of advisoryIds) {
+      await prisma.vulnerability.create({ data: { osvId, modifiedAt: new Date(), record: { id: osvId, modified: "2026-01-01T00:00:00Z" } } });
+    }
   });
 
   afterAll(async () => {
     if (!prisma) return;
-    if (userId) await prisma.user.delete({ where: { id: userId } });
+    if (userId) await prisma.user.delete({ where: { id: userId } }); // its scans and their findings go with it
+    await prisma.vulnerability.deleteMany({ where: { osvId: { startsWith: advisory } } });
     await prisma.$disconnect();
   });
 
@@ -79,7 +86,7 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
     const ids = await dependencyIds(scanId);
     await runs.start(scanId);
 
-    await runs.finish(scanId, { status: "PARTIAL", unchecked: [{ dependencyId: ids.ms!, reason: "OSV answered HTTP 503" }] });
+    await runs.finish(scanId, { status: "PARTIAL", unchecked: [{ dependencyId: ids.ms!, reason: "OSV answered HTTP 503" }], findings: [] });
 
     const row = await prisma.scan.findUniqueOrThrow({ where: { id: scanId }, include: { dependencies: true } });
     expect(row.status).toBe("PARTIAL");
@@ -96,7 +103,7 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
     const otherIds = await dependencyIds(other);
     await runs.start(scanId);
 
-    await runs.finish(scanId, { status: "PARTIAL", unchecked: [{ dependencyId: otherIds.lodash!, reason: "should not be saved" }] });
+    await runs.finish(scanId, { status: "PARTIAL", unchecked: [{ dependencyId: otherIds.lodash!, reason: "should not be saved" }], findings: [] });
 
     const otherRows = await prisma.dependency.findMany({ where: { scanId: other } });
     expect(otherRows.every((d) => d.uncheckedReason === null)).toBe(true);
@@ -106,7 +113,7 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
     const scanId = await newScan();
     await runs.start(scanId);
 
-    await runs.finish(scanId, { status: "COMPLETED", unchecked: [] });
+    await runs.finish(scanId, { status: "COMPLETED", unchecked: [], findings: [] });
 
     const row = await prisma.scan.findUniqueOrThrow({ where: { id: scanId } });
     expect(row).toMatchObject({ status: "COMPLETED", errorMessage: null });
@@ -122,5 +129,58 @@ describe.skipIf(!url)("Prisma scan run store (real database)", () => {
     const row = await prisma.scan.findUniqueOrThrow({ where: { id: scanId } });
     expect(row).toMatchObject({ status: "FAILED", errorMessage: "The scan stopped because of an unexpected error. Try again." });
     expect(row.completedAt).toBeInstanceOf(Date);
+  });
+
+  it("saves the findings with the scan, linked to the package and the kept advisory", async () => {
+    const scanId = await newScan();
+    const ids = await dependencyIds(scanId);
+    await runs.start(scanId);
+
+    await runs.finish(scanId, {
+      status: "COMPLETED",
+      unchecked: [],
+      findings: [
+        { dependencyId: ids.lodash!, osvId: advisoryIds[0]!, affectedRange: "<4.17.21", fixedVersion: "4.17.21" },
+        { dependencyId: ids.lodash!, osvId: advisoryIds[1]!, affectedRange: null, fixedVersion: null },
+      ],
+    });
+
+    const rows = await prisma.scanFinding.findMany({ where: { scanId }, include: { vulnerability: true }, orderBy: { affectedRange: "asc" } });
+    expect(rows.map((r) => ({ ...r, osvId: r.vulnerability.osvId }))).toEqual([
+      expect.objectContaining({ dependencyId: ids.lodash, osvId: advisoryIds[0], affectedRange: "<4.17.21", fixedVersion: "4.17.21", status: "OPEN" }),
+      expect.objectContaining({ dependencyId: ids.lodash, osvId: advisoryIds[1], affectedRange: null, fixedVersion: null, status: "OPEN" }),
+    ]);
+  });
+
+  it("saves nothing when a finding names an advisory that isn't kept, so the scan can be failed cleanly", async () => {
+    const scanId = await newScan();
+    const ids = await dependencyIds(scanId);
+    await runs.start(scanId);
+
+    await expect(
+      runs.finish(scanId, {
+        status: "PARTIAL",
+        unchecked: [{ dependencyId: ids.ms!, reason: "OSV answered HTTP 503" }],
+        findings: [{ dependencyId: ids.lodash!, osvId: `${advisory}-missing`, affectedRange: null, fixedVersion: null }],
+      }),
+    ).rejects.toThrow(/missing/);
+
+    const row = await prisma.scan.findUniqueOrThrow({ where: { id: scanId }, include: { dependencies: true } });
+    expect(row.status).toBe("RUNNING");
+    expect(row.dependencies.every((d) => d.uncheckedReason === null)).toBe(true);
+    expect(await prisma.scanFinding.count({ where: { scanId } })).toBe(0);
+  });
+
+  it("puts scans a stopped server left running back in the queue, and lists every waiting scan, oldest first", async () => {
+    const interrupted = await newScan();
+    await runs.start(interrupted);
+    const waiting = await newScan();
+
+    const queue = await runs.requeueInterrupted();
+
+    const mine = queue.filter((id) => id === interrupted || id === waiting);
+    expect(mine).toEqual([interrupted, waiting]);
+    const row = await prisma.scan.findUniqueOrThrow({ where: { id: interrupted } });
+    expect(row).toMatchObject({ status: "PENDING", startedAt: null });
   });
 });

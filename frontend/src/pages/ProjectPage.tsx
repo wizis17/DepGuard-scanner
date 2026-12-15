@@ -13,7 +13,7 @@ import { dangerButton, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { ScanUpload } from '../components/ScanUpload'
-import { formatDateTime, scanStatusLabel } from '../format'
+import { findingSummary, formatDateTime, scanStatusLabel } from '../format'
 import { linkClass } from './AuthCard'
 
 type Load =
@@ -23,6 +23,9 @@ type Load =
   | { status: 'ready'; project: ProjectDetail }
 
 type Mode = 'view' | 'edit' | 'confirm-delete'
+
+/** How often the page asks for news while a scan is queued or running (guide D6: 202 + polling). */
+const SCAN_REFRESH_MS = 2000
 
 /** /projects/:projectId — the project, upload, its scans, edit and delete (wireframe 4). */
 export function ProjectPage() {
@@ -50,6 +53,27 @@ export function ProjectPage() {
       current = false
     }
   }, [fetchProject])
+
+  // While a scan is queued or running, ask again every 2 s; stop once none is (D36).
+  const scanInProgress =
+    load.status === 'ready' && load.project.scans.some((scan) => scan.status === 'PENDING' || scan.status === 'RUNNING')
+  useEffect(() => {
+    if (!scanInProgress) return
+    let current = true
+    let asking = false
+    const timer = setInterval(async () => {
+      if (asking) return
+      asking = true
+      const next = await fetchProject()
+      asking = false
+      // A refresh that fails keeps what is shown; the next one tries again.
+      if (current && next.status !== 'failed') setLoad(next)
+    }, SCAN_REFRESH_MS)
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [scanInProgress, fetchProject])
 
   if (load.status === 'loading') {
     return (
@@ -207,24 +231,33 @@ export function ProjectPage() {
           <p className="px-5 py-4 text-muted">No scans yet.</p>
         ) : (
           <ul aria-labelledby="scans-title">
-            {project.scans.map((scan) => (
-              <li
-                key={scan.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
-              >
-                <span className="grid min-w-0">
-                  <span>{formatDateTime(scan.createdAt)}</span>
-                  <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
-                </span>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${
-                    scan.status === 'COMPLETED' ? 'border-ok/40 text-ok' : 'border-rule text-muted'
-                  }`}
+            {project.scans.map((scan) => {
+              const found = findingSummary(scan)
+              return (
+                <li
+                  key={scan.id}
+                  className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
                 >
-                  {scanStatusLabel[scan.status]}
-                </span>
-              </li>
-            ))}
+                  <span className="grid min-w-0">
+                    <span>{formatDateTime(scan.createdAt)}</span>
+                    <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
+                  </span>
+                  <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                    {found && (
+                      <span className={`text-sm ${scan.findingCount > 0 ? 'font-semibold text-danger' : 'text-muted'}`}>{found}</span>
+                    )}
+                    {/* Green only for a completed scan that found nothing: findings are never an all-clear. */}
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${
+                        scan.status === 'COMPLETED' && scan.findingCount === 0 ? 'border-ok/40 text-ok' : 'border-rule text-muted'
+                      }`}
+                    >
+                      {scanStatusLabel[scan.status]}
+                    </span>
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>

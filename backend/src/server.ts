@@ -3,11 +3,29 @@ import { env } from "./config/env.js";
 import { checkDatabase, prisma } from "./db/prisma.js";
 import { createPrismaUserStore } from "./modules/auth/prisma-user-store.js";
 import { createSessionTokens } from "./modules/auth/token.js";
+import { createAdvisoryCache } from "./modules/osv/advisory-cache.js";
+import { createOsvClient } from "./modules/osv/osv-client.js";
+import { createPrismaAdvisoryStore } from "./modules/osv/prisma-advisory-store.js";
 import { createPrismaOwnershipStore } from "./modules/ownership/prisma-ownership-store.js";
 import { createPrismaProjectStore } from "./modules/projects/prisma-project-store.js";
+import { createPrismaScanRunStore } from "./modules/scans/prisma-scan-run-store.js";
 import { createPrismaScanStore } from "./modules/scans/prisma-scan-store.js";
+import { resumeQueuedScans, runInBackground } from "./modules/scans/scan-queue.js";
+import { createScanRunner } from "./modules/scans/scan-runner.js";
 
 const ownership = createPrismaOwnershipStore(prisma);
+
+// The scan run (guide §9 steps 6–8): OSV lookup, advisory records, matching, findings (D36).
+const osv = createOsvClient();
+const runStore = createPrismaScanRunStore(prisma);
+const logError = (error: unknown) => console.error("Scan run:", error);
+const runner = createScanRunner({
+  store: runStore,
+  osv,
+  advisories: createAdvisoryCache({ osv, store: createPrismaAdvisoryStore(prisma) }),
+  logError,
+  logWarning: (message) => console.warn("Scan run:", message),
+});
 
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
@@ -22,6 +40,7 @@ const app = createApp({
   projects: {
     store: createPrismaProjectStore(prisma),
     ownership,
+    startScan: runInBackground(runner, logError),
   },
   scans: {
     store: createPrismaScanStore(prisma),
@@ -34,6 +53,8 @@ const server = app.listen(env.PORT, async () => {
   try {
     await checkDatabase();
     console.log("Database: connected");
+    // Scans queued or cut off while the server was down (D36).
+    void resumeQueuedScans({ store: runStore, runner, logError });
   } catch (err) {
     console.error("Database: NOT reachable — is the container running? (docker compose up -d db)");
     console.error(err instanceof Error ? err.message : err);

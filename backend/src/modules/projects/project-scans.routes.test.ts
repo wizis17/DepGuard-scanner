@@ -38,8 +38,8 @@ describe("POST /api/projects/:projectId/scans", () => {
     expect(res.body).toEqual({ error: "Sign in required" });
   });
 
-  it("accepts a lockfile, queues a scan and returns 202", async () => {
-    const { alice } = await aliceAndBob();
+  it("accepts a lockfile, queues a scan, starts it and returns 202", async () => {
+    const { alice, started } = await aliceAndBob();
     const project = await createProject(alice);
 
     const res = await alice.post(scansUrl(project.id)).attach("lockfile", LOCKFILE, "package-lock.json");
@@ -52,11 +52,14 @@ describe("POST /api/projects/:projectId/scans", () => {
         sourceFileName: "package-lock.json",
         createdAt: expect.any(String),
         completedAt: null,
+        findingCount: 0,
       },
       inventory: { packages: 0, direct: 0, skipped: [] },
       warnings: [],
     });
     expect(await scansOf(alice, project.id)).toEqual([res.body.scan]);
+    // The scan runs in the background (D36); the upload doesn't wait for it.
+    expect(started).toEqual([res.body.scan.id]);
     const list = await alice.get("/api/projects");
     expect(list.body.projects[0].lastScanAt).toBe(res.body.scan.createdAt);
   });
@@ -146,7 +149,7 @@ describe("POST /api/projects/:projectId/scans", () => {
   });
 
   it("asks for package.json with a lockfile v1, and queues nothing", async () => {
-    const { alice } = await aliceAndBob();
+    const { alice, started } = await aliceAndBob();
     const project = await createProject(alice);
 
     const res = await alice.post(scansUrl(project.id)).attach("lockfile", NPM_V1.lockfile, "package-lock.json");
@@ -154,6 +157,7 @@ describe("POST /api/projects/:projectId/scans", () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "Invalid input", details: [{ field: V1_RULE.field, message: V1_RULE.message }] });
     expect(await scansOf(alice, project.id)).toEqual([]);
+    expect(started).toEqual([]);
   });
 
   it("returns 400, not 500, for a lockfile v1 nested too deeply to read, and queues nothing", async () => {
@@ -218,7 +222,7 @@ describe("POST /api/projects/:projectId/scans", () => {
   });
 
   it("returns the same 404 for another user's project and for an unknown id, and queues nothing", async () => {
-    const { alice, bob } = await aliceAndBob();
+    const { alice, bob, started } = await aliceAndBob();
     const project = await createProject(alice);
 
     for (const id of [project.id, UNKNOWN_ID, "not-a-uuid"]) {
@@ -227,6 +231,7 @@ describe("POST /api/projects/:projectId/scans", () => {
       expect(res.body).toEqual({ error: "Not found" });
     }
     expect(await scansOf(alice, project.id)).toEqual([]);
+    expect(started).toEqual([]);
   });
 
   it("checks ownership before reading the upload (404, not 413, for someone else's project)", async () => {
