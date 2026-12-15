@@ -59,6 +59,21 @@ function compare(a: string, b: string) {
 const isSemver = (version: string) => semver.parse(version) !== null;
 
 /**
+ * Tracker 10.3. GitHub sometimes writes a shortened version in an advisory ("13.0" in
+ * GHSA-3h52-269p-cp9r). OSV reads it with the missing parts as zeros (its answers list that
+ * advisory for next 13.4.20-canary.12), so DepGuard does the same. Anything else stays as written.
+ */
+function padShortVersion(version: string) {
+  if (!/^\d+(\.\d+)?$/.test(version)) return version;
+  const parts = version.split(".");
+  while (parts.length < 3) parts.push("0");
+  return parts.join(".");
+}
+
+/** On the same version, `introduced` is read first, so the answer doesn't depend on how the advisory lists them. */
+const kindOrder = (kind: EventKind) => (kind === "introduced" ? 0 : 1);
+
+/**
  * The OSV spec's IncludedInRanges for one range: walk the events in version order; an
  * `introduced` at or below the version opens a span, a `fixed` at or below it or a
  * `last_affected` below it closes the span. Returns the open span as text, or null.
@@ -67,7 +82,7 @@ const isSemver = (version: string) => semver.parse(version) !== null;
  * so "13.4.19-canary.1" wouldn't count as below a fix in "13.4.20-canary.13".
  */
 function spanContaining(events: RangeEvent[], version: string): { text: string; fixed: string | null } | null {
-  const sorted = [...events].sort((a, b) => compare(a.version, b.version));
+  const sorted = [...events].sort((a, b) => compare(a.version, b.version) || kindOrder(a.kind) - kindOrder(b.kind));
   let start: string | null = null;
   for (const event of sorted) {
     if (event.kind === "introduced" && compare(version, event.version) >= 0) start ??= event.version;
@@ -77,10 +92,10 @@ function spanContaining(events: RangeEvent[], version: string): { text: string; 
   if (start === null) return null;
 
   const from = start;
+  // The first closing event the version hasn't passed. (One before `from` can't qualify: the version is at or above `from`.)
   const end = sorted.find(
     (event) =>
       event.kind !== "introduced" &&
-      compare(event.version, from) >= 0 &&
       (event.kind === "fixed" ? compare(version, event.version) < 0 : compare(version, event.version) <= 0),
   );
   const upper = end ? `${end.kind === "fixed" ? "<" : "<="}${end.version}` : "";
@@ -137,7 +152,7 @@ export function matchAdvisory(record: OsvRecord, installed: InstalledPackage): A
       }
       const events = parsed.data.map((event) => {
         const [kind, version] = Object.entries(event)[0] as [EventKind, string];
-        return { kind, version };
+        return { kind, version: kind === "introduced" && version === ZERO ? version : padShortVersion(version) };
       });
       const odd = events.find(({ kind, version }) => !(kind === "introduced" && version === ZERO) && !isSemver(version));
       if (odd) {

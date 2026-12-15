@@ -97,6 +97,7 @@ Real OSV advisory records, saved exactly as `GET https://api.osv.dev/v1/vulns/{i
 | `GHSA-67hx-6x53-jw92.json` | 2026-12-15 | Babel arbitrary code execution. Two entries for `@babel/traverse` in one advisory (`<7.23.2`, and `>=8.0.0-alpha.0 <8.0.0-alpha.4`), plus `babel-traverse` with no fix |
 | `GHSA-8hfj-j24r-96c4.json` | 2026-12-15 | moment path traversal. npm `moment` `<2.29.2`, plus NuGet's `Moment.js` with an `ECOSYSTEM` range and a full versions list (another ecosystem, must be ignored) |
 | `GHSA-c59h-r6p8-q9wc.json` | 2026-12-15 | next. `introduced 0.9.9`, `fixed 13.4.20-canary.13`: a fix in a pre-release, so canary versions must be ordered by SemVer; GitHub label LOW, no CVSS vector |
+| `GHSA-3h52-269p-cp9r.json` | 2026-12-15 | next dev-server information exposure. Two entries for `next`: a `SEMVER` range `>=15.0.0 <15.2.2`, and an `ECOSYSTEM` range written `introduced 13.0` (a shortened version), `fixed 14.2.30`. OSV reads 13.0 as 13.0.0 (tracker 10.3, D35) |
 
 Never edit these by hand; fetch them again and update the date.
 
