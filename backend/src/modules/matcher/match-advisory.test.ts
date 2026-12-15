@@ -19,7 +19,8 @@ const npm = (name: string, ranges?: unknown[], versions?: string[]) => ({ packag
 const semverRange = (...events: Record<string, string>[]) => ({ type: "SEMVER", events });
 
 const check = (record: OsvRecord, name: string, version: string) => matchAdvisory(record, { name, version });
-const affected = (...ranges: string[]) => ({ status: "affected", ranges });
+/** One matching range and the version that fixes it (null: the advisory gives none). */
+const affected = (range: string, fixedVersion: string | null) => ({ status: "affected", ranges: [range], fixedVersion });
 const notAffected = { status: "not-affected" };
 
 describe("matching an installed version against an OSV advisory", () => {
@@ -27,8 +28,8 @@ describe("matching an installed version against an OSV advisory", () => {
     const lodash = real("GHSA-35jh-r3h4-6jhm");
 
     it("matches a version below the fix and says which range it falls in", () => {
-      expect(check(lodash, "lodash", "4.17.20")).toEqual(affected("<4.17.21"));
-      expect(check(lodash, "lodash", "1.0.0")).toEqual(affected("<4.17.21"));
+      expect(check(lodash, "lodash", "4.17.20")).toEqual(affected("<4.17.21", "4.17.21"));
+      expect(check(lodash, "lodash", "1.0.0")).toEqual(affected("<4.17.21", "4.17.21"));
     });
 
     it("doesn't match the fixed version itself or anything after it", () => {
@@ -38,7 +39,7 @@ describe("matching an installed version against an OSV advisory", () => {
 
     it("reads only the entry for the installed package, not the other packages the advisory lists", () => {
       // The same record says lodash.template is affected up to and including 4.5.0, with no fix.
-      expect(check(lodash, "lodash.template", "4.5.0")).toEqual(affected("<=4.5.0"));
+      expect(check(lodash, "lodash.template", "4.5.0")).toEqual(affected("<=4.5.0", null));
       expect(check(lodash, "lodash.template", "4.17.20")).toEqual(notAffected);
       expect(check(lodash, "lodash-es", "4.17.21")).toEqual(notAffected);
       expect(check(lodash, "underscore", "1.0.0")).toEqual(notAffected);
@@ -48,7 +49,7 @@ describe("matching an installed version against an OSV advisory", () => {
       // lodash-rails is listed for RubyGems only.
       expect(check(lodash, "lodash-rails", "4.17.20")).toEqual(notAffected);
       const moment = real("GHSA-8hfj-j24r-96c4"); // also lists NuGet's "Moment.js"
-      expect(check(moment, "moment", "2.29.1")).toEqual(affected("<2.29.2"));
+      expect(check(moment, "moment", "2.29.1")).toEqual(affected("<2.29.2", "2.29.2"));
       expect(check(moment, "Moment.js", "2.29.1")).toEqual(notAffected);
     });
   });
@@ -57,8 +58,8 @@ describe("matching an installed version against an OSV advisory", () => {
     const colors = real("GHSA-5rqg-jm4f-cqx7");
 
     it("matches from the introduced version up to and including the last affected one", () => {
-      expect(check(colors, "colors", "1.4.1")).toEqual(affected(">=1.4.1 <=1.4.2"));
-      expect(check(colors, "colors", "1.4.2")).toEqual(affected(">=1.4.1 <=1.4.2"));
+      expect(check(colors, "colors", "1.4.1")).toEqual(affected(">=1.4.1 <=1.4.2", null));
+      expect(check(colors, "colors", "1.4.2")).toEqual(affected(">=1.4.1 <=1.4.2", null));
     });
 
     it("doesn't match just before the introduced version or just after the last affected one", () => {
@@ -67,51 +68,51 @@ describe("matching an installed version against an OSV advisory", () => {
     });
 
     it("matches a version the advisory lists by name, outside any range", () => {
-      expect(check(colors, "colors", "1.4.44-liberty-2")).toEqual(affected("1.4.44-liberty-2"));
+      expect(check(colors, "colors", "1.4.44-liberty-2")).toEqual(affected("1.4.44-liberty-2", null));
     });
   });
 
   it("matches only the listed version when an advisory gives a list and no range (flatmap-stream, GHSA-9x64-5r7x-2q53)", () => {
     const flatmap = real("GHSA-9x64-5r7x-2q53");
-    expect(check(flatmap, "flatmap-stream", "0.1.1")).toEqual(affected("0.1.1"));
+    expect(check(flatmap, "flatmap-stream", "0.1.1")).toEqual(affected("0.1.1", null));
     expect(check(flatmap, "flatmap-stream", "0.1.2")).toEqual(notAffected);
     expect(check(flatmap, "flatmap-stream", "0.1.0")).toEqual(notAffected);
   });
 
   it("matches every version when nothing has fixed it (malicious flatmap-stream, MAL-2025-20690)", () => {
     const malware = real("MAL-2025-20690");
-    expect(check(malware, "flatmap-stream", "0.0.1")).toEqual(affected("*"));
-    expect(check(malware, "flatmap-stream", "99.0.0")).toEqual(affected("*"));
+    expect(check(malware, "flatmap-stream", "0.0.1")).toEqual(affected("*", null));
+    expect(check(malware, "flatmap-stream", "99.0.0")).toEqual(affected("*", null));
   });
 
   describe("pre-release versions", () => {
     it("orders pre-releases by SemVer, where npm's own range check would skip them (next, GHSA-c59h-r6p8-q9wc)", () => {
       const next = real("GHSA-c59h-r6p8-q9wc"); // introduced 0.9.9, fixed 13.4.20-canary.13
-      expect(check(next, "next", "13.4.20-canary.12")).toEqual(affected(">=0.9.9 <13.4.20-canary.13"));
+      expect(check(next, "next", "13.4.20-canary.12")).toEqual(affected(">=0.9.9 <13.4.20-canary.13", "13.4.20-canary.13"));
       expect(check(next, "next", "13.4.20-canary.13")).toEqual(notAffected);
       expect(check(next, "next", "13.4.20")).toEqual(notAffected);
       // A canary of an earlier version sorts before the fix, so it's affected. semver.satisfies would
       // say no here, because it leaves out pre-releases of other versions.
       expect(semver.satisfies("13.4.19-canary.1", ">=0.9.9 <13.4.20-canary.13")).toBe(false);
-      expect(check(next, "next", "13.4.19-canary.1")).toEqual(affected(">=0.9.9 <13.4.20-canary.13"));
+      expect(check(next, "next", "13.4.19-canary.1")).toEqual(affected(">=0.9.9 <13.4.20-canary.13", "13.4.20-canary.13"));
     });
 
     it("checks every entry for the package when an advisory has more than one (@babel/traverse, GHSA-67hx-6x53-jw92)", () => {
       const babel = real("GHSA-67hx-6x53-jw92"); // <7.23.2, and >=8.0.0-alpha.0 <8.0.0-alpha.4
-      expect(check(babel, "@babel/traverse", "7.23.1")).toEqual(affected("<7.23.2"));
+      expect(check(babel, "@babel/traverse", "7.23.1")).toEqual(affected("<7.23.2", "7.23.2"));
       expect(check(babel, "@babel/traverse", "7.23.2")).toEqual(notAffected);
-      expect(check(babel, "@babel/traverse", "8.0.0-alpha.3")).toEqual(affected(">=8.0.0-alpha.0 <8.0.0-alpha.4"));
+      expect(check(babel, "@babel/traverse", "8.0.0-alpha.3")).toEqual(affected(">=8.0.0-alpha.0 <8.0.0-alpha.4", "8.0.0-alpha.4"));
       expect(check(babel, "@babel/traverse", "8.0.0-alpha.4")).toEqual(notAffected);
       expect(check(babel, "@babel/traverse", "8.0.0")).toEqual(notAffected);
       // The old babel-traverse package has no fix; the scoped one isn't confused with it.
-      expect(check(babel, "babel-traverse", "6.26.0")).toEqual(affected("*"));
+      expect(check(babel, "babel-traverse", "6.26.0")).toEqual(affected("*", null));
     });
   });
 
   describe("how the ranges are written", () => {
     it("sorts the events itself, since OSV doesn't promise they're in order", () => {
       const record = made([npm("pkg", [semverRange({ fixed: "2.0.0" }, { introduced: "1.0.0" })])]);
-      expect(check(record, "pkg", "1.5.0")).toEqual(affected(">=1.0.0 <2.0.0"));
+      expect(check(record, "pkg", "1.5.0")).toEqual(affected(">=1.0.0 <2.0.0", "2.0.0"));
       expect(check(record, "pkg", "0.9.0")).toEqual(notAffected);
       expect(check(record, "pkg", "2.0.0")).toEqual(notAffected);
     });
@@ -120,9 +121,9 @@ describe("matching an installed version against an OSV advisory", () => {
       const record = made([
         npm("pkg", [semverRange({ introduced: "0" }, { fixed: "1.2.0" }, { introduced: "2.0.0" }, { fixed: "2.1.0" })]),
       ]);
-      expect(check(record, "pkg", "1.1.9")).toEqual(affected("<1.2.0"));
+      expect(check(record, "pkg", "1.1.9")).toEqual(affected("<1.2.0", "1.2.0"));
       expect(check(record, "pkg", "1.5.0")).toEqual(notAffected);
-      expect(check(record, "pkg", "2.0.5")).toEqual(affected(">=2.0.0 <2.1.0"));
+      expect(check(record, "pkg", "2.0.5")).toEqual(affected(">=2.0.0 <2.1.0", "2.1.0"));
       expect(check(record, "pkg", "2.1.0")).toEqual(notAffected);
     });
 
@@ -130,7 +131,7 @@ describe("matching an installed version against an OSV advisory", () => {
       const record = made([
         npm("pkg", [semverRange({ introduced: "0" }, { fixed: "3.0.0" }), { type: "ECOSYSTEM", events: [{ introduced: "0" }, { fixed: "3.0.0" }] }]),
       ]);
-      expect(check(record, "pkg", "2.0.0")).toEqual(affected("<3.0.0"));
+      expect(check(record, "pkg", "2.0.0")).toEqual(affected("<3.0.0", "3.0.0"));
     });
 
     it("ignores GIT ranges, which are commit hashes rather than versions", () => {
@@ -147,6 +148,33 @@ describe("matching an installed version against an OSV advisory", () => {
       ];
       expect(texts).toHaveLength(4);
       for (const text of texts) expect(semver.validRange(text), text).not.toBeNull();
+    });
+  });
+
+  describe("the fixed version (tracker 10.2)", () => {
+    it("is the fix of the range the installed version is in, not of another range", () => {
+      const babel = real("GHSA-67hx-6x53-jw92");
+      expect(check(babel, "@babel/traverse", "7.0.0")).toMatchObject({ fixedVersion: "7.23.2" });
+      expect(check(babel, "@babel/traverse", "8.0.0-alpha.1")).toMatchObject({ fixedVersion: "8.0.0-alpha.4" });
+    });
+
+    it("is the highest fix when the version is in two overlapping ranges, so the upgrade leaves both", () => {
+      const record = made([
+        npm("pkg", [semverRange({ introduced: "0" }, { fixed: "2.0.0" })]),
+        npm("pkg", [semverRange({ introduced: "1.0.0" }, { fixed: "3.0.0-beta.1" })]),
+      ]);
+      expect(check(record, "pkg", "1.5.0")).toEqual({ status: "affected", ranges: ["<2.0.0", ">=1.0.0 <3.0.0-beta.1"], fixedVersion: "3.0.0-beta.1" });
+    });
+
+    it("is not given when one of the ranges the version is in has no fix", () => {
+      const record = made([npm("pkg", [semverRange({ introduced: "0" }, { fixed: "2.0.0" }), semverRange({ introduced: "1.0.0" })])]);
+      expect(check(record, "pkg", "1.5.0")).toMatchObject({ status: "affected", fixedVersion: null });
+    });
+
+    it("comes from the range when the version is also listed by name", () => {
+      // As in ua-parser-js's GHSA-pjwm-rvh2-c87w: a range with a fix plus a list of the hijacked versions.
+      const record = made([npm("pkg", [semverRange({ introduced: "0.7.29" }, { fixed: "0.7.30" })], ["0.7.29"])]);
+      expect(check(record, "pkg", "0.7.29")).toEqual({ status: "affected", ranges: ["0.7.29", ">=0.7.29 <0.7.30"], fixedVersion: "0.7.30" });
     });
   });
 
@@ -171,7 +199,7 @@ describe("matching an installed version against an OSV advisory", () => {
 
     it("still matches a listed version that isn't SemVer", () => {
       const record = made([npm("pkg", [semverRange({ introduced: "0" }, { fixed: "2.0.0" })], ["1.2"])]);
-      expect(check(record, "pkg", "1.2")).toEqual(affected("1.2"));
+      expect(check(record, "pkg", "1.2")).toEqual(affected("1.2", null));
     });
 
     it("says so when the advisory's range has a version that isn't SemVer", () => {
@@ -208,7 +236,7 @@ describe("matching an installed version against an OSV advisory", () => {
       const record = made([
         npm("pkg", [semverRange({ introduced: "1.0" }, { fixed: "2.0.0" }), semverRange({ introduced: "0" }, { fixed: "3.0.0" })]),
       ]);
-      expect(check(record, "pkg", "1.5.0")).toEqual(affected("<3.0.0"));
+      expect(check(record, "pkg", "1.5.0")).toEqual(affected("<3.0.0", "3.0.0"));
     });
   });
 });

@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
+import { advisorySeverity } from "../matcher/severity.js";
 import type { AdvisoryStore } from "./advisory-store.js";
 import { OsvRecordSchema, type OsvRecord } from "./osv-client.js";
 
@@ -6,7 +7,10 @@ const toDate = (value: string | undefined) => (value === undefined ? null : new 
 
 /** The searchable copies of a record's fields (guide §10); `record` keeps the whole of it. */
 function columns(record: OsvRecord) {
+  const { level, cvssVector } = advisorySeverity(record);
   return {
+    severity: level,
+    cvssVector,
     aliases: record.aliases ?? [],
     summary: record.summary ?? null,
     details: record.details ?? null,

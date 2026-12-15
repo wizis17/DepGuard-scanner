@@ -6,11 +6,12 @@ import type { OsvRecord } from "../osv/osv-client.js";
  * Tracker 10.1. Whether one installed package version is inside an advisory's affected ranges.
  *
  * - `affected`: `ranges` are the spans that contain the version, written the way npm writes
- *   ranges ("<4.17.21", ">=1.4.1 <=1.4.2", "*"), or the version itself when the advisory lists it.
+ *   ranges ("<4.17.21", ">=1.4.1 <=1.4.2", "*"), or the version itself when the advisory lists it;
+ *   `fixedVersion` is the version to upgrade to, or null when the advisory gives none (10.2).
  * - `cannot-tell`: the advisory or the version can't be compared; `reason` says why, for the user.
  */
 export type AdvisoryMatch =
-  | { status: "affected"; ranges: string[] }
+  | { status: "affected"; ranges: string[]; fixedVersion: string | null }
   | { status: "not-affected" }
   | { status: "cannot-tell"; reason: string };
 
@@ -65,7 +66,7 @@ const isSemver = (version: string) => semver.parse(version) !== null;
  * Deliberately not semver.satisfies: npm's range check skips pre-releases of other versions,
  * so "13.4.19-canary.1" wouldn't count as below a fix in "13.4.20-canary.13".
  */
-function spanContaining(events: RangeEvent[], version: string): string | null {
+function spanContaining(events: RangeEvent[], version: string): { text: string; fixed: string | null } | null {
   const sorted = [...events].sort((a, b) => compare(a.version, b.version));
   let start: string | null = null;
   for (const event of sorted) {
@@ -83,8 +84,19 @@ function spanContaining(events: RangeEvent[], version: string): string | null {
       (event.kind === "fixed" ? compare(version, event.version) < 0 : compare(version, event.version) <= 0),
   );
   const upper = end ? `${end.kind === "fixed" ? "<" : "<="}${end.version}` : "";
-  if (from === ZERO) return upper || "*";
-  return upper ? `>=${from} ${upper}` : `>=${from}`;
+  const text = from === ZERO ? upper || "*" : upper ? `>=${from} ${upper}` : `>=${from}`;
+  // A span that ends at `last_affected` says which version was the last bad one, not which one is good.
+  return { text, fixed: end?.kind === "fixed" ? end.version : null };
+}
+
+/**
+ * Tracker 10.2. The version to upgrade to: it must leave every range the installed version is in,
+ * so the highest of their fixes. Null (shown as "Not provided", D3) if any of those ranges has no
+ * fix, or the version matched only by being listed, which says nothing about a fix.
+ */
+function fixedVersionFor(fixes: (string | null)[]): string | null {
+  if (fixes.length === 0 || fixes.includes(null)) return null;
+  return (fixes as string[]).reduce((highest, fix) => (compare(fix, highest) > 0 ? fix : highest));
 }
 
 /**
@@ -101,6 +113,7 @@ export function matchAdvisory(record: OsvRecord, installed: InstalledPackage): A
   const unreadable = `Advisory ${record.id} gives a range for ${installed.name} that DepGuard can't read`;
   const installedIsSemver = isSemver(installed.version);
   const ranges = new Set<string>();
+  const fixes: (string | null)[] = [];
   let problem: string | null = null;
 
   for (const raw of record.affected ?? []) {
@@ -137,11 +150,14 @@ export function matchAdvisory(record: OsvRecord, installed: InstalledPackage): A
       }
 
       const span = spanContaining(events, installed.version);
-      if (span) ranges.add(span);
+      if (span) {
+        ranges.add(span.text);
+        fixes.push(span.fixed);
+      }
     }
   }
 
-  if (ranges.size > 0) return { status: "affected", ranges: [...ranges] };
+  if (ranges.size > 0) return { status: "affected", ranges: [...ranges], fixedVersion: fixedVersionFor(fixes) };
   if (problem) return { status: "cannot-tell", reason: problem };
   return { status: "not-affected" };
 }

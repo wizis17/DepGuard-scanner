@@ -52,7 +52,19 @@ describe.skipIf(!url)("Prisma advisory store (real database)", () => {
       details: lodash.details,
       references: lodash.references,
       publishedAt: new Date("2021-05-06T16:05:51Z"),
+      // Tracker 10.2: GitHub's label and the CVSS vector as published (D34).
+      severity: "HIGH",
+      cvssVector: "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
     });
+  });
+
+  it("keeps the severity up to date when a newer version of the advisory changes it", async () => {
+    const first = { ...lodash, id: id("regraded") };
+    await store.save(first);
+    await store.save({ ...first, modified: "2026-12-01T00:00:00Z", database_specific: { severity: "CRITICAL" }, severity: [] });
+
+    const row = await prisma.vulnerability.findUniqueOrThrow({ where: { osvId: first.id } });
+    expect(row).toMatchObject({ severity: "CRITICAL", cvssVector: null });
   });
 
   it("replaces the kept copy when a newer version is saved, instead of adding a second row", async () => {
@@ -89,7 +101,15 @@ describe.skipIf(!url)("Prisma advisory store (real database)", () => {
     await store.save(bare);
 
     const row = await prisma.vulnerability.findUniqueOrThrow({ where: { osvId: bare.id } });
-    expect(row).toMatchObject({ aliases: [], summary: null, details: null, references: null, publishedAt: null });
+    expect(row).toMatchObject({
+      aliases: [],
+      summary: null,
+      details: null,
+      references: null,
+      publishedAt: null,
+      severity: "UNKNOWN",
+      cvssVector: null,
+    });
     expect((await store.findMany([bare.id]))[0]?.record).toEqual(bare);
   });
 });
