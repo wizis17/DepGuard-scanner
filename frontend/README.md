@@ -33,6 +33,7 @@ In development, Vite forwards every `/api/...` request to the backend on `http:/
 | `/projects` | Projects list, or "Create your first project" (wireframe 03) | Signed-in users; others are sent to `/sign-in` |
 | `/projects/:projectId` | Project page: upload, recent scans with status and findings, edit and delete (wireframe 04) | The project's owner |
 | `/projects/:projectId/history` | Scan history: new and resolved findings between scans (wireframe 08) | The project's owner |
+| `/scans/:scanId` | A scan: its status while it runs, then the results with severity tiles, filters and findings (wireframes 05, 06) | The owner of the scan's project |
 | `/` | Opens `/projects` (the public landing page is week 12) | Anyone |
 | anything else | Page not found | Anyone |
 

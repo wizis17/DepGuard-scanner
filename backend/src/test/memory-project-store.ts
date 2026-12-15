@@ -6,7 +6,17 @@ import type { SkippedEntry } from "../modules/parser/lockfile.js";
 import type { ManifestWarning } from "../modules/parser/manifest-check.js";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
-import { compareDependencies, type DependencyRow, type ScanStore } from "../modules/scans/scan-store.js";
+import {
+  compareDependencies,
+  compareFindings,
+  noFindings,
+  type DependencyRow,
+  type FindingRow,
+  type ScanStore,
+} from "../modules/scans/scan-store.js";
+
+/** A finding as tests give it: the package by name and version, plus what the scan run would save. */
+type MemoryFinding = SnapshotFinding & { id?: string; affectedRange?: string | null; fixedVersion?: string | null };
 
 interface Row {
   userId: string;
@@ -26,7 +36,7 @@ export function createMemoryProjectStore() {
   /** Scan id → its project id, packages, skipped entries and warnings. Deleting a project hides its scans, like the cascade. */
   const scanRows = new Map<
     string,
-    { projectId: string; dependencies: DependencyRow[]; skipped: SkippedEntry[]; warnings: ManifestWarning[]; findings: SnapshotFinding[] }
+    { projectId: string; dependencies: DependencyRow[]; skipped: SkippedEntry[]; warnings: ManifestWarning[]; findings: MemoryFinding[] }
   >();
   let counter = 0;
 
@@ -96,10 +106,62 @@ export function createMemoryProjectStore() {
     },
   };
 
+  /** A finding joined with its package copy, as the Prisma store gives it. */
+  const findingRows = (scanId: string): FindingRow[] => {
+    const scan = scanRows.get(scanId)!;
+    return scan.findings.map((f) => {
+      const dependency = scan.dependencies.find((d) => d.name === f.packageName && d.version === f.version)!;
+      return {
+        id: f.id!,
+        severity: f.severity,
+        packageName: f.packageName,
+        version: f.version,
+        isDirect: dependency.isDirect,
+        isDev: dependency.isDev,
+        path: dependency.path,
+        osvId: f.osvId,
+        summary: f.summary,
+        affectedRange: f.affectedRange ?? null,
+        fixedVersion: f.fixedVersion ?? null,
+      };
+    });
+  };
+
   const scans: ScanStore = {
     async listDependencies(scanId, userId) {
       const scan = myScan(scanId, userId);
       return scan ? scan.dependencies.map((dependency) => ({ ...dependency })).sort(compareDependencies) : null;
+    },
+    async getScan(scanId, userId) {
+      const scan = myScan(scanId, userId);
+      if (!scan) return null;
+      const { summary } = summaryOf(scanId);
+      const severityCounts = noFindings();
+      for (const f of scan.findings) severityCounts[f.severity]++;
+      return {
+        id: scanId,
+        projectId: scan.projectId,
+        projectName: rows.get(scan.projectId)!.project.name,
+        status: summary.status,
+        sourceFileName: summary.sourceFileName,
+        createdAt: summary.createdAt,
+        completedAt: summary.completedAt,
+        errorMessage: null,
+        packages: {
+          total: scan.dependencies.length,
+          direct: scan.dependencies.filter((d) => d.isDirect).length,
+          unchecked: scan.dependencies.filter((d) => d.uncheckedReason !== null).length,
+          skipped: scan.skipped.length,
+        },
+        severityCounts,
+        findingCount: scan.findings.length,
+      };
+    },
+    async listFindings(scanId, userId, severities) {
+      if (!myScan(scanId, userId)) return null;
+      return findingRows(scanId)
+        .filter((f) => !severities || severities.includes(f.severity))
+        .sort(compareFindings);
     },
   };
 
@@ -149,11 +211,11 @@ export function createMemoryProjectStore() {
   /** What the scan run would save (tests stand in for it): status, findings, and packages it couldn't check. */
   const finishScan = (
     scanId: string,
-    { status, findings, unchecked = [] }: { status: ScanSummary["status"]; findings: SnapshotFinding[]; unchecked?: string[] },
+    { status, findings, unchecked = [] }: { status: ScanSummary["status"]; findings: MemoryFinding[]; unchecked?: string[] },
   ) => {
     const { scan, summary } = summaryOf(scanId);
     Object.assign(summary, { status, completedAt: new Date(), findingCount: findings.length });
-    scan.findings = structuredClone(findings);
+    scan.findings = findings.map((f) => ({ ...f, id: f.id ?? randomUUID() }));
     for (const d of scan.dependencies) d.uncheckedReason = unchecked.includes(d.name) ? "OSV answered HTTP 503" : null;
   };
 

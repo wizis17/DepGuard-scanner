@@ -49,6 +49,9 @@ Tracker step **4.1**, created 2026-12-01. Nine screens in the order a developer 
 | 2 Sign in, 401 | Password field marked red | No field marked; only the message box | The message must not suggest which field is wrong (guide D16) |
 | 2 Sign up | "At least 12 characters." | "At least 8 characters." | Matches the API rule (8–128, guide §15). The error replaces the hint, so the rule is not shown twice |
 | 3 Header | Initials only | Initials and a "Sign out" button | Sign-out needed a place before the account menu exists |
+| 5 and 6 | Progress at `/scans/:scanId/progress` with live steps; results at `/scans/:scanId` | One route, `/scans/:scanId`: status while queued or running, results once finished | Guide D38 |
+| 6 Results | "Comes from" with the dependency chain; "Export report" button | "Direct" or "Transitive" until 12.2 adds the chain; no export button until 13.2 | Guide D40; tracker 13.2 |
+| 6 Results, phone | A separate list | The same table, its rows stacked as cards below 768 px, so each finding is in the page once | Screen readers and tests read one list |
 
 ## Open decisions found while designing
 
@@ -57,9 +60,9 @@ These also appear in guide Appendix A, under open decisions.
 | Decision | Options | Decide by |
 | --- | --- | --- |
 | "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). The built pages have no GitHub button or "or" divider | — |
-| Live scan steps on screen 5 | Add `currentStep` and `checkedCount` to Scan, or show only a spinner and the status. *Today the project page shows Queued → Running → Completed and refreshes every 2 s (guide D36)* | Before 12.1 (overdue) |
-| "Scan again" | New upload each time; store the last lockfile; or re-check the saved package list of an earlier scan against today's OSV data (no file stored) | Before 12.1 |
-| Dependency path ("Comes from") | The parser must record parent links from each entry's `dependencies` (today it stores only the lockfile path) | Before 12.2 (overdue) |
+| Live scan steps on screen 5 | **Decided 2026-12-15: status only** (guide D38) | — |
+| "Scan again" | **Decided 2026-12-15: re-check an earlier scan's saved packages** against today's OSV data (guide D39, tracker 12.4) | — |
+| Dependency path ("Comes from") | **Decided 2026-12-15: the parser records who requires each package** (guide D40), at the start of 12.2 | — |
 
 ## Sample data
 

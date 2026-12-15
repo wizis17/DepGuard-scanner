@@ -244,7 +244,9 @@ export function ProjectPage() {
                   className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
                 >
                   <span className="grid min-w-0">
-                    <span>{formatDateTime(scan.createdAt)}</span>
+                    <Link to={`/scans/${encodeURIComponent(scan.id)}`} className="justify-self-start hover:underline">
+                      {formatDateTime(scan.createdAt)}
+                    </Link>
                     <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">

@@ -279,7 +279,9 @@ export function HistoryPage() {
                   <tr key={row.id} className={`border-b border-rule last:border-b-0 ${isSelected ? 'bg-brand-soft' : ''}`}>
                     <td className="px-4 py-3">
                       <span className="grid gap-1">
-                        <span>{formatDateTime(row.createdAt)}</span>
+                        <Link to={`/scans/${encodeURIComponent(row.id)}`} className="justify-self-start hover:underline">
+                          {formatDateTime(row.createdAt)}
+                        </Link>
                         {row.previousScanId && (
                           <button
                             type="button"
