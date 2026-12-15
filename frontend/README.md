@@ -30,7 +30,9 @@ In development, Vite forwards every `/api/...` request to the backend on `http:/
 | Path | Page | Who can open it |
 | --- | --- | --- |
 | `/sign-in`, `/sign-up` | Sign in, create account (wireframe 02) | Signed-out visitors; a signed-in user is sent to `/projects` |
-| `/projects` | Projects (placeholder until step 6.1) | Signed-in users; others are sent to `/sign-in` |
+| `/projects` | Projects list, or "Create your first project" (wireframe 03) | Signed-in users; others are sent to `/sign-in` |
+| `/projects/:projectId` | Project page: upload, recent scans with status and findings, edit and delete (wireframe 04) | The project's owner |
+| `/projects/:projectId/history` | Scan history: new and resolved findings between scans (wireframe 08) | The project's owner |
 | `/` | Opens `/projects` (the public landing page is week 12) | Anyone |
 | anything else | Page not found | Anyone |
 
@@ -44,11 +46,11 @@ The session is an `httpOnly` cookie set by the backend, so the page can't read i
 | `src/api/` | Calls to the backend API (one file per resource) |
 | `src/auth/` | Who is signed in (`AuthProvider`, `useAuth`) and the route guards |
 | `src/pages/` | One component per page |
-| `src/components/` | Shared UI: header, form fields, status panel |
+| `src/components/` | Shared UI: header, form fields, status panel, upload, severity badge |
 | `src/index.css` | Design tokens from `docs/wireframes`: colours (light and dark), severity scale, fonts |
 | `src/test/setup.ts` | Test setup (jest-dom matchers, cleanup) |
-| `src/test/fake-server.ts` | In-memory stand-in for the auth API, used by the page tests |
+| `src/test/fake-server.ts` | In-memory stand-in for the backend API (auth, projects, uploads, history), used by the page tests |
 
-Page tests (`src/App.test.tsx`) render the whole app at a URL with a fake server, then use it as a person would: type, click, read the result.
+Page tests (`src/App.test.tsx`, `src/pages/*.test.tsx`) render the whole app at a URL with a fake server, then use it as a person would: type, click, read the result. They run in UTC so dates read the same on every machine.
 
 Severity colours (`sev-critical` … `sev-unknown`) are only for showing a finding's severity, never for buttons or links. Form errors use the separate `danger` colour.

@@ -57,9 +57,9 @@ These also appear in guide Appendix A, under open decisions.
 | Decision | Options | Decide by |
 | --- | --- | --- |
 | "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). The built pages have no GitHub button or "or" divider | — |
-| Live scan steps on screen 5 | Add `currentStep` and `checkedCount` to Scan, or show only a spinner and the status | Week 11 (11.1) |
-| "Scan again" | New upload each time, or store the last lockfile for a one-click rescan | Week 9 (9.3) |
-| Dependency path ("Comes from") | The parser must record parent links from each entry's `dependencies` (today it stores only the lockfile path) | Week 7–8 |
+| Live scan steps on screen 5 | Add `currentStep` and `checkedCount` to Scan, or show only a spinner and the status. *Today the project page shows Queued → Running → Completed and refreshes every 2 s (guide D36)* | Before 12.1 (overdue) |
+| "Scan again" | New upload each time; store the last lockfile; or re-check the saved package list of an earlier scan against today's OSV data (no file stored) | Before 12.1 |
+| Dependency path ("Comes from") | The parser must record parent links from each entry's `dependencies` (today it stores only the lockfile path) | Before 12.2 (overdue) |
 
 ## Sample data
 
