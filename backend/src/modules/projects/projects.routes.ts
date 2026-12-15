@@ -7,6 +7,7 @@ import { replyAfterBody } from "../scan-files/reply-after-body.js";
 import { displayFileName, receiveUpload, type UploadedFiles } from "../scan-files/receive-upload.js";
 import { requireAuth } from "../auth/require-auth.js";
 import type { SessionTokens } from "../auth/token.js";
+import type { HistoryStore } from "../history/history-store.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
 import { requireOwner } from "../ownership/require-owner.js";
 import { LockfileParseError, readLockfile, type ParsedLockfile } from "../parser/lockfile.js";
@@ -16,6 +17,8 @@ import type { ProjectChanges, ProjectStore } from "./project-store.js";
 export interface ProjectsOptions {
   store: ProjectStore;
   ownership: OwnershipStore;
+  /** Scan history with the changes between scans (tracker 11.2). */
+  history: HistoryStore;
   /** Starts a queued scan in the background (D36). Returns at once and never throws; the run reports its own errors. */
   startScan: (scanId: string) => void;
 }
@@ -41,7 +44,7 @@ const UpdateBody = z
   });
 
 /** Guide §15 project endpoints. Every route needs a session; :projectId routes also ownership. */
-export function createProjectsRouter({ store, ownership, startScan }: ProjectsOptions, tokens: SessionTokens) {
+export function createProjectsRouter({ store, ownership, history, startScan }: ProjectsOptions, tokens: SessionTokens) {
   const router = Router();
   // Before requireAuth, so a 401 or 404 to an upload isn't lost to a dropped connection.
   // Two files of 5 MB plus multipart headers; anything bigger is cut off.
@@ -57,6 +60,13 @@ export function createProjectsRouter({ store, ownership, startScan }: ProjectsOp
     const parsed = CreateBody.safeParse(req.body ?? {});
     if (!parsed.success) return invalidInput(res, parsed.error);
     res.status(201).json({ project: await store.create(res.locals.userId!, parsed.data) });
+  });
+
+  // Tracker 11.2: the history table, with what changed since the previous finished scan (wireframe 8).
+  router.get("/:projectId/history", owned, async (req, res) => {
+    const scans = await history.history(req.params.projectId as string, res.locals.userId!);
+    if (!scans) return void res.status(404).json({ error: "Not found" }); // deleted since the check
+    res.json({ scans });
   });
 
   router.get("/:projectId", owned, async (req, res) => {

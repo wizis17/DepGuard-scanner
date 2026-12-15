@@ -170,6 +170,15 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       projects.delete(id!)
       return new Response(null, { status: 204 })
     },
+    // Tracker 11.2. The real counts come from the backend; page tests that need them override these.
+    'GET /api/projects/:id/history': (_body, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      if (!project) return notFound()
+      const scans = project.scans.map((s) => ({ ...s, packageCount: 0, uncheckedCount: 0, previousScanId: null, sincePrevious: null }))
+      return json(200, { scans })
+    },
+    'GET /api/scans/:id/compare': () => (session ? notFound() : signInRequired()),
     'POST /api/projects/:id/scans': async ({ lockfile, manifest }, { id }) => {
       if (!session) return signInRequired()
       const project = mine(id!)
@@ -233,9 +242,12 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
           : init?.body instanceof FormData
             ? Object.fromEntries(init.body.entries())
             : {}
-      const found = match(method, path)
+      // Query parameters (e.g. ?with=) are handed to the handler with the path parameters.
+      const [pathname = path, search = ''] = path.split('?')
+      const found = match(method, pathname)
       const handler = found && (overrides.get(found.key) ?? routes[found.key])
-      const answer = handler ? await handler(body, found.params) : notFound()
+      const params = found ? { ...Object.fromEntries(new URLSearchParams(search)), ...found.params } : {}
+      const answer = handler ? await handler(body, params) : notFound()
       if (answer === 'network-error') throw new TypeError('Failed to fetch')
       return answer
     }),

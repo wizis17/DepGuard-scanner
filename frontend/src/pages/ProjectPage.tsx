@@ -224,9 +224,14 @@ export function ProjectPage() {
       />
 
       <section aria-labelledby="scans-title" className="overflow-hidden rounded-xl border border-rule bg-surface">
-        <h2 id="scans-title" className="border-b border-rule px-5 py-3.5 font-bold">
-          Recent scans
-        </h2>
+        <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
+          <h2 id="scans-title" className="font-bold">
+            Recent scans
+          </h2>
+          <Link to={`/projects/${encodeURIComponent(project.id)}/history`} className={linkClass}>
+            Scan history
+          </Link>
+        </div>
         {project.scans.length === 0 ? (
           <p className="px-5 py-4 text-muted">No scans yet.</p>
         ) : (
@@ -244,7 +249,7 @@ export function ProjectPage() {
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                     {found && (
-                      <span className={`text-sm ${scan.findingCount > 0 ? 'font-semibold text-danger' : 'text-muted'}`}>{found}</span>
+                      <span className={`text-sm ${scan.findingCount > 0 ? 'font-semibold text-ink' : 'text-muted'}`}>{found}</span>
                     )}
                     {/* Green only for a completed scan that found nothing: findings are never an all-clear. */}
                     <span

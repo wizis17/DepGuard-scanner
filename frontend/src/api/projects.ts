@@ -126,3 +126,59 @@ export function startScan(projectId: string, { lockfile, manifest }: ScanFiles, 
 export function deleteProject(id: string, fetchImpl: typeof fetch = fetch) {
   return request(fetchImpl, projectUrl(id), { method: 'DELETE' }, () => null)
 }
+
+/** The database's severity groups (guide §11). */
+export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN'
+
+/** One row of the scan history table (tracker 11.2, wireframe 8). */
+export interface HistoryRow extends Omit<ScanSummary, 'findingCount'> {
+  findingCount: number
+  packageCount: number
+  /** Packages OSV gave no usable answer for. */
+  uncheckedCount: number
+  /** The finished scan this one is compared with; null for the first finished scan and unfinished ones. */
+  previousScanId: string | null
+  sincePrevious: { new: number; resolved: number; notChecked: number } | null
+}
+
+/** Why a finding is in one scan and not the other (see the backend's compare-scans.ts). */
+export type ChangeReason = 'added' | 'removed' | 'version-changed' | 'same-version' | 'not-checked-before' | 'not-checked-now'
+
+export interface ChangedFinding {
+  packageName: string
+  osvId: string
+  severity: Severity
+  summary: string | null
+  /** Versions of the package with this finding, in the scan that has it. */
+  versions: string[]
+  /** Versions of the package in the other scan; empty if it isn't there. */
+  otherVersions: string[]
+  reason: ChangeReason
+}
+
+export interface ComparedScanInfo {
+  id: string
+  status: ScanStatus
+  sourceFileName: string
+  createdAt: string
+}
+
+export interface ScanComparison {
+  scan: ComparedScanInfo
+  base: ComparedScanInfo
+  new: ChangedFinding[]
+  resolved: ChangedFinding[]
+  /** In the earlier scan, but the newer one couldn't check the package: never counted as resolved. */
+  notChecked: ChangedFinding[]
+  unchanged: number
+}
+
+export function getHistory(projectId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, `${projectUrl(projectId)}/history`, undefined, (body) => body.scans as HistoryRow[])
+}
+
+/** New and resolved findings of `scanId` compared with the earlier `withScanId` (same project). */
+export function compareScans(scanId: string, withScanId: string, fetchImpl: typeof fetch = fetch) {
+  const url = `/api/scans/${encodeURIComponent(scanId)}/compare?with=${encodeURIComponent(withScanId)}`
+  return request(fetchImpl, url, undefined, (body) => body as unknown as ScanComparison)
+}

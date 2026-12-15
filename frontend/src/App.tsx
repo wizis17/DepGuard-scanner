@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth, SignedOutOnly } from './auth/guards'
 import { AppLayout } from './components/AppLayout'
+import { HistoryPage } from './pages/HistoryPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { ProjectsPage } from './pages/ProjectsPage'
@@ -20,6 +21,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectPage />} />
+          <Route path="/projects/:projectId/history" element={<HistoryPage />} />
         </Route>
       </Route>
 
