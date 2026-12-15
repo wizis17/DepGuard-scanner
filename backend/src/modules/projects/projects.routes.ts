@@ -16,6 +16,8 @@ import type { ProjectChanges, ProjectStore } from "./project-store.js";
 export interface ProjectsOptions {
   store: ProjectStore;
   ownership: OwnershipStore;
+  /** Starts a queued scan in the background (D36). Returns at once and never throws; the run reports its own errors. */
+  startScan: (scanId: string) => void;
 }
 
 const name = z.string().trim().min(1, "Enter a project name").max(100, "Name is too long (100 characters max)");
@@ -39,7 +41,7 @@ const UpdateBody = z
   });
 
 /** Guide §15 project endpoints. Every route needs a session; :projectId routes also ownership. */
-export function createProjectsRouter({ store, ownership }: ProjectsOptions, tokens: SessionTokens) {
+export function createProjectsRouter({ store, ownership, startScan }: ProjectsOptions, tokens: SessionTokens) {
   const router = Router();
   // Before requireAuth, so a 401 or 404 to an upload isn't lost to a dropped connection.
   // Two files of 5 MB plus multipart headers; anything bigger is cut off.
@@ -135,6 +137,8 @@ export function createProjectsRouter({ store, ownership }: ProjectsOptions, toke
       },
       warnings,
     });
+    // After the 202 is on its way: the browser follows the scan's status on the project page.
+    startScan(scan.id);
   });
 
   return router;

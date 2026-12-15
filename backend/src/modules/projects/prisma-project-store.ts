@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
-import type { ProjectStore, ProjectSummary } from "./project-store.js";
+import type { ProjectStore, ProjectSummary, ScanSummary } from "./project-store.js";
 
 const summaryFields = {
   id: true,
@@ -10,7 +10,19 @@ const summaryFields = {
   scans: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
 } as const;
 
-const scanFields = { id: true, status: true, sourceFileName: true, createdAt: true, completedAt: true } as const;
+const scanFields = {
+  id: true,
+  status: true,
+  sourceFileName: true,
+  createdAt: true,
+  completedAt: true,
+  _count: { select: { findings: true } },
+} as const;
+
+const toScan = ({ _count, ...scan }: { _count: { findings: number } } & Omit<ScanSummary, "findingCount">): ScanSummary => ({
+  ...scan,
+  findingCount: _count.findings,
+});
 
 type SummaryRow = Omit<ProjectSummary, "lastScanAt"> & { scans: { createdAt: Date }[] };
 
@@ -48,7 +60,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
         },
       });
       if (!row) return null;
-      return { ...toSummary(row), scans: row.scans };
+      return { ...toSummary(row), scans: row.scans.map(toScan) };
     },
 
     async update(id, userId, changes) {
@@ -86,7 +98,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
             lockfilePath: d.path,
           })),
         });
-        return scan;
+        return toScan(scan);
       });
     },
   };

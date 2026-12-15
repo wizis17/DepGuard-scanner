@@ -1,5 +1,5 @@
-import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { fakeServer } from '../test/fake-server'
 import { renderAt } from '../test/render-app'
 
@@ -177,6 +177,114 @@ describe('project page (/projects/:projectId)', () => {
 
     expect(screen.queryByRole('group', { name: 'Delete shop-api?' })).not.toBeInTheDocument()
     expect(server.projectNames()).toEqual(['shop-api'])
+  })
+})
+
+describe('scan results on the project page (D36)', () => {
+  const scan = (sourceFileName: string, status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED', findingCount = 0) => ({
+    status,
+    sourceFileName,
+    createdAt: '2026-12-15T10:00:00Z',
+    completedAt: null,
+    findingCount,
+  })
+  /** The list row of the scan uploaded as `fileName`. */
+  const row = (fileName: string) => screen.getByText(fileName).closest('li') as HTMLElement
+  const projectReads = (server: ReturnType<typeof fakeServer>) => server.requests.filter((r) => /^GET \/api\/projects\/[^/]+$/.test(r))
+
+  it('shows how many findings each finished scan has, and never shows one with findings as a green all-clear', async () => {
+    const server = fakeServer({
+      signedIn: true,
+      projects: [
+        {
+          name: 'shop-api',
+          scans: [
+            scan('three.json', 'COMPLETED', 3),
+            scan('one.json', 'COMPLETED', 1),
+            scan('clean.json', 'COMPLETED', 0),
+            scan('partial-clean.json', 'PARTIAL', 0),
+            scan('partial-found.json', 'PARTIAL', 2),
+            scan('failed.json', 'FAILED'),
+          ],
+        },
+      ],
+    })
+    renderAt(`/projects/${server.projectIds()[0]}`)
+    await screen.findByRole('list', { name: 'Recent scans' })
+
+    expect(within(row('three.json')).getByText('3 findings')).toBeInTheDocument()
+    expect(within(row('one.json')).getByText('1 finding')).toBeInTheDocument()
+    expect(within(row('clean.json')).getByText('No findings')).toBeInTheDocument()
+    // Partial: some packages weren't checked, so "no findings" only covers the rest.
+    expect(within(row('partial-clean.json')).getByText('No findings in the packages checked')).toBeInTheDocument()
+    expect(within(row('partial-found.json')).getByText('2 findings')).toBeInTheDocument()
+    expect(within(row('failed.json')).queryByText(/finding/)).not.toBeInTheDocument()
+
+    // Green is kept for a completed scan that found nothing.
+    expect(within(row('clean.json')).getByText('Completed')).toHaveClass('text-ok')
+    expect(within(row('three.json')).getByText('Completed')).not.toHaveClass('text-ok')
+  })
+
+  it('follows a queued scan until it finishes, then stops asking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const server = fakeServer({ signedIn: true, projects: [{ name: 'shop-api', scans: [scan('package-lock.json', 'PENDING')] }] })
+      const projectId = server.projectIds()[0]!
+      renderAt(`/projects/${projectId}`, { advanceTimers: vi.advanceTimersByTime })
+      expect(await screen.findByText('Queued')).toBeInTheDocument()
+
+      server.runScan(projectId, { status: 'RUNNING' })
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(await screen.findByText('Running')).toBeInTheDocument()
+
+      server.runScan(projectId, { status: 'COMPLETED', findingCount: 2 })
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(await screen.findByText('Completed')).toBeInTheDocument()
+      expect(screen.getByText('2 findings')).toBeInTheDocument()
+
+      const reads = projectReads(server).length
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(projectReads(server)).toHaveLength(reads)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not ask while no scan is queued or running', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const server = fakeServer({ signedIn: true, projects: [{ name: 'shop-api', scans: [scan('package-lock.json', 'COMPLETED')] }] })
+      renderAt(`/projects/${server.projectIds()[0]}`, { advanceTimers: vi.advanceTimersByTime })
+      await screen.findByText('Completed')
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(projectReads(server)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the last status when one refresh fails, and picks up the result on the next', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const server = fakeServer({ signedIn: true, projects: [{ name: 'shop-api', scans: [scan('package-lock.json', 'PENDING')] }] })
+      const projectId = server.projectIds()[0]!
+      renderAt(`/projects/${projectId}`, { advanceTimers: vi.advanceTimersByTime })
+      await screen.findByText('Queued')
+
+      server.override('GET /api/projects/:id', () => 'network-error')
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(screen.getByText('Queued')).toBeInTheDocument()
+      expect(screen.queryByText(/Can't load this project/)).not.toBeInTheDocument()
+
+      server.restore('GET /api/projects/:id')
+      server.runScan(projectId, { status: 'PARTIAL', findingCount: 1 })
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(await screen.findByText('Partial')).toBeInTheDocument()
+      expect(screen.getByText('1 finding')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

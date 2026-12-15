@@ -14,6 +14,7 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
   let store: ProjectStore;
   let alice: string;
   let bob: string;
+  const advisory = `TEST-${randomUUID().slice(0, 8)}`;
 
   beforeAll(async () => {
     prisma = connectTestDb(url!);
@@ -32,6 +33,7 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.user.deleteMany({ where: { id: { in: [alice, bob].filter(Boolean) } } });
+    await prisma.vulnerability.deleteMany({ where: { osvId: { startsWith: advisory } } });
     await prisma.$disconnect();
   });
 
@@ -60,6 +62,26 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
 
     const [listed] = await store.listForUser(alice);
     expect(listed?.lastScanAt).toEqual(new Date("2026-12-01T14:32:00Z"));
+  });
+
+  it("gives each scan its number of findings, so a finished scan with findings never looks clean (D36)", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+    const clean = await prisma.scan.create({ data: { projectId: project.id, sourceFileName: "package-lock.json", status: "COMPLETED" } });
+    const scan = await prisma.scan.create({
+      data: { projectId: project.id, sourceFileName: "package-lock.json", status: "COMPLETED", createdAt: new Date(Date.now() + 1000) },
+    });
+    const dependency = await prisma.dependency.create({ data: { scanId: scan.id, packageName: "lodash", version: "4.17.20", isDirect: true } });
+    for (const osvId of [`${advisory}-1`, `${advisory}-2`]) {
+      const vulnerability = await prisma.vulnerability.create({ data: { osvId, record: { id: osvId } } });
+      await prisma.scanFinding.create({ data: { scanId: scan.id, dependencyId: dependency.id, vulnerabilityId: vulnerability.id } });
+    }
+
+    const detail = await store.get(project.id, alice);
+
+    expect(detail?.scans.map((s) => [s.id, s.findingCount])).toEqual([
+      [scan.id, 2],
+      [clean.id, 0],
+    ]);
   });
 
   it("never returns, changes or deletes another user's project", async () => {
@@ -107,6 +129,7 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
       sourceFileName: "package-lock.json",
       createdAt: expect.any(Date),
       completedAt: null,
+      findingCount: 0,
     });
     expect((await store.get(project.id, alice))?.scans).toEqual([scan]);
   });

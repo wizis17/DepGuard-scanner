@@ -72,7 +72,7 @@ export function createMemoryProjectStore() {
     async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
       const row = mine(projectId, userId);
       if (!row) return null;
-      const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null };
+      const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null, findingCount: 0 };
       row.scans.unshift(scan);
       scanRows.set(scan.id, {
         projectId,

@@ -18,6 +18,8 @@ export interface ScanSummary {
   sourceFileName: string
   createdAt: string
   completedAt: string | null
+  /** Advisories found by the scan run (D36); 0 until it finishes. */
+  findingCount: number
 }
 
 export interface ProjectDetail extends Project {

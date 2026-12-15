@@ -12,6 +12,7 @@ interface FakeScan {
   sourceFileName: string
   createdAt: string
   completedAt: string | null
+  findingCount: number
 }
 
 interface FakeProject {
@@ -27,7 +28,7 @@ interface FakeProject {
 interface SeedProject {
   name: string
   description?: string | null
-  scans?: Omit<FakeScan, 'id'>[]
+  scans?: (Omit<FakeScan, 'id' | 'findingCount'> & { findingCount?: number })[]
 }
 
 /** A JSON body, or the entries of a FormData body (files as File objects). */
@@ -83,7 +84,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       description: p.description ?? null,
       createdAt: at,
       updatedAt: at,
-      scans: (p.scans ?? []).map((s) => ({ ...s, id: nextId() })),
+      scans: (p.scans ?? []).map((s) => ({ findingCount: 0, ...s, id: nextId() })),
     })
   })
 
@@ -195,6 +196,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
         sourceFileName: (lockfile as File).name,
         createdAt: new Date().toISOString(),
         completedAt: null,
+        findingCount: 0,
       }
       project.scans.unshift(scan)
       // Same shape as the API. The package.json check (tracker 8.2) runs only on the server;
@@ -244,6 +246,15 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     requests,
     override(route: string, handler: Handler) {
       overrides.set(route, handler)
+    },
+    /** Back to the normal answer for `route`. */
+    restore(route: string) {
+      overrides.delete(route)
+    },
+    /** What the backend's scan run does to the project's newest scan (D36). */
+    runScan(projectId: string, { status, findingCount = 0 }: { status: FakeScan['status']; findingCount?: number }) {
+      const scan = projects.get(projectId)!.scans[0]!
+      Object.assign(scan, { status, findingCount, completedAt: status === 'PENDING' || status === 'RUNNING' ? null : new Date().toISOString() })
     },
     /** The session cookie stops working (expired), as if a day had passed. */
     expireSession() {

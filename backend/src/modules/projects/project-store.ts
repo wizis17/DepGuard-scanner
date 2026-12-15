@@ -18,6 +18,8 @@ export interface ScanSummary {
   sourceFileName: string;
   createdAt: Date;
   completedAt: Date | null;
+  /** Advisories found; shown next to the status so a finished scan with findings never looks clean (D36). */
+  findingCount: number;
 }
 
 export interface ProjectDetail extends ProjectSummary {

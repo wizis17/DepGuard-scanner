@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { AdvisoryCache } from "../osv/advisory-cache.js";
 import type { PackageCheck, PackageVersion, RecordLookup, VulnerabilityRef } from "../osv/osv-client.js";
-import type { PackageToCheck, ScanRunStore, UncheckedPackage } from "./scan-run-store.js";
+import type { OsvRecord } from "../osv/osv-client.js";
+import type { FoundVulnerability, PackageToCheck, ScanRunStore, UncheckedPackage } from "./scan-run-store.js";
 import { createScanRunner } from "./scan-runner.js";
 
 type Status = "PENDING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
 
 /** One scan held in memory, recording what the runner did to it. */
 function memoryScan(dependencies: PackageToCheck[], { skippedCount = 0, status = "PENDING" as Status } = {}) {
-  const scan = { status, started: false, finished: false, errorMessage: null as string | null, unchecked: [] as UncheckedPackage[] };
+  const scan = {
+    status,
+    started: false,
+    finished: false,
+    errorMessage: null as string | null,
+    unchecked: [] as UncheckedPackage[],
+    findings: [] as FoundVulnerability[],
+  };
   const store: ScanRunStore = {
     async start(id) {
       if (id !== "scan-1" || scan.status !== "PENDING") return null;
@@ -19,6 +27,7 @@ function memoryScan(dependencies: PackageToCheck[], { skippedCount = 0, status =
     async finish(_id, outcome) {
       scan.status = outcome.status;
       scan.unchecked = outcome.unchecked;
+      scan.findings = outcome.findings;
       scan.finished = true;
     },
     async fail(_id, errorMessage) {
@@ -47,14 +56,24 @@ function fakeOsv(answers: Record<string, PackageCheck> = {}, onQuery: () => void
   };
 }
 
-/** Every advisory record is found unless listed in `missing`. */
-function fakeAdvisories(missing: Record<string, string> = {}): AdvisoryCache {
+/** Every advisory record is found unless listed in `missing`; `records` gives some their real content. */
+function fakeAdvisories(missing: Record<string, string> = {}, records: Record<string, OsvRecord> = {}): AdvisoryCache {
   return {
     async load(refs) {
-      return new Map(refs.map(({ id }) => [id, missing[id] ? { ok: false, reason: missing[id]! } : record(id)]));
+      return new Map(
+        refs.map(({ id }) => [id, missing[id] ? { ok: false, reason: missing[id]! } : records[id] ? { ok: true, record: records[id]! } : record(id)]),
+      );
     },
   };
 }
+
+/** An advisory affecting `name` over the given SEMVER events. */
+const advisory = (id: string, name: string, events: Record<string, string>[], extra: Partial<OsvRecord> = {}): OsvRecord => ({
+  id,
+  modified: "2026-01-01T00:00:00Z",
+  affected: [{ package: { ecosystem: "npm", name }, ranges: [{ type: "SEMVER", events }] }],
+  ...extra,
+});
 
 const quietLog = () => {};
 
@@ -147,5 +166,109 @@ describe("scan run", () => {
     expect(await runner.run("unknown")).toBeNull();
     expect(osv.asked).toEqual([]);
     expect(scan).toMatchObject({ status: "RUNNING", finished: false });
+  });
+});
+
+describe("findings (tracker 10, D36)", () => {
+  it("saves a finding for each advisory that affects the installed version, with the range it falls in and the fix", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "lodash", "4.17.20"), pkg("d2", "ms", "2.0.0")]);
+    const osv = fakeOsv({ lodash: { checked: true, vulnerabilities: [vuln("GHSA-fixed"), vuln("GHSA-nofix")] } });
+    const advisories = fakeAdvisories(
+      {},
+      {
+        "GHSA-fixed": advisory("GHSA-fixed", "lodash", [{ introduced: "0" }, { fixed: "4.17.21" }]),
+        "GHSA-nofix": advisory("GHSA-nofix", "lodash", [{ introduced: "4.0.0" }, { last_affected: "4.17.20" }]),
+      },
+    );
+
+    const result = await createScanRunner({ store, osv, advisories, logError: quietLog }).run("scan-1");
+
+    expect(result).toBe("COMPLETED");
+    expect(scan.findings).toEqual([
+      { dependencyId: "d1", osvId: "GHSA-fixed", affectedRange: "<4.17.21", fixedVersion: "4.17.21" },
+      { dependencyId: "d1", osvId: "GHSA-nofix", affectedRange: ">=4.0.0 <=4.17.20", fixedVersion: null },
+    ]);
+  });
+
+  it("gives every copy of a package its own finding", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "lodash", "4.17.20"), pkg("d2", "lodash", "4.17.20")]);
+    const osv = fakeOsv({ lodash: { checked: true, vulnerabilities: [vuln("GHSA-1")] } });
+    const advisories = fakeAdvisories({}, { "GHSA-1": advisory("GHSA-1", "lodash", [{ introduced: "0" }, { fixed: "4.17.21" }]) });
+
+    await createScanRunner({ store, osv, advisories, logError: quietLog }).run("scan-1");
+
+    expect(scan.findings.map((f) => f.dependencyId)).toEqual(["d1", "d2"]);
+  });
+
+  it("writes several matching ranges the way npm joins ranges", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "pkg", "1.5.0")]);
+    const osv = fakeOsv({ pkg: { checked: true, vulnerabilities: [vuln("GHSA-1")] } });
+    const twoEntries: OsvRecord = {
+      id: "GHSA-1",
+      modified: "2026-01-01T00:00:00Z",
+      affected: [
+        { package: { ecosystem: "npm", name: "pkg" }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: "2.0.0" }] }] },
+        { package: { ecosystem: "npm", name: "pkg" }, ranges: [{ type: "SEMVER", events: [{ introduced: "1.0.0" }, { fixed: "3.0.0" }] }] },
+      ],
+    };
+
+    await createScanRunner({ store, osv, advisories: fakeAdvisories({}, { "GHSA-1": twoEntries }), logError: quietLog }).run("scan-1");
+
+    expect(scan.findings).toEqual([{ dependencyId: "d1", osvId: "GHSA-1", affectedRange: "<2.0.0 || >=1.0.0 <3.0.0", fixedVersion: "3.0.0" }]);
+  });
+
+  it("keeps a finding OSV lists when the record doesn't confirm it, without a range or fix, and logs why", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "lodash", "4.17.20"), pkg("d2", "next", "13.0.0")]);
+    const osv = fakeOsv({
+      lodash: { checked: true, vulnerabilities: [vuln("GHSA-disagree")] },
+      next: { checked: true, vulnerabilities: [vuln("GHSA-unreadable")] },
+    });
+    const advisories = fakeAdvisories(
+      {},
+      {
+        "GHSA-disagree": advisory("GHSA-disagree", "lodash", [{ introduced: "0" }, { fixed: "4.17.0" }]),
+        "GHSA-unreadable": advisory("GHSA-unreadable", "next", [{ introduced: "13.x" }]),
+      },
+    );
+    const warnings: string[] = [];
+
+    const result = await createScanRunner({ store, osv, advisories, logError: quietLog, logWarning: (m) => warnings.push(m) }).run("scan-1");
+
+    // OSV, the source, says these versions are affected; DepGuard never drops a finding it can't disprove.
+    expect(result).toBe("COMPLETED");
+    expect(scan.findings).toEqual([
+      { dependencyId: "d1", osvId: "GHSA-disagree", affectedRange: null, fixedVersion: null },
+      { dependencyId: "d2", osvId: "GHSA-unreadable", affectedRange: null, fixedVersion: null },
+    ]);
+    expect(warnings).toEqual([
+      expect.stringMatching(/GHSA-disagree.*lodash@4\.17\.20.*doesn't put this version in its affected ranges/),
+      expect.stringMatching(/GHSA-unreadable.*next@13\.0\.0.*"13\.x"/),
+    ]);
+  });
+
+  it("leaves out a withdrawn advisory", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "lodash", "4.17.20")]);
+    const osv = fakeOsv({ lodash: { checked: true, vulnerabilities: [vuln("GHSA-gone")] } });
+    const withdrawn = advisory("GHSA-gone", "lodash", [{ introduced: "0" }], { withdrawn: "2026-02-01T00:00:00Z" });
+
+    await createScanRunner({ store, osv, advisories: fakeAdvisories({}, { "GHSA-gone": withdrawn }), logError: quietLog }).run("scan-1");
+
+    expect(scan.findings).toEqual([]);
+  });
+
+  it("gives no findings for a package that couldn't be checked, even for its advisories that could be fetched", async () => {
+    const { scan, store } = memoryScan([pkg("d1", "lodash", "4.17.20")]);
+    const osv = fakeOsv({ lodash: { checked: true, vulnerabilities: [vuln("GHSA-ok"), vuln("GHSA-down")] } });
+    const advisories = fakeAdvisories(
+      { "GHSA-down": "OSV answered HTTP 503" },
+      { "GHSA-ok": advisory("GHSA-ok", "lodash", [{ introduced: "0" }]) },
+    );
+
+    const result = await createScanRunner({ store, osv, advisories, logError: quietLog }).run("scan-1");
+
+    // Shown as not checked (PARTIAL), not as a half-known list of findings.
+    expect(result).toBe("PARTIAL");
+    expect(scan.findings).toEqual([]);
+    expect(scan.unchecked).toHaveLength(1);
   });
 });

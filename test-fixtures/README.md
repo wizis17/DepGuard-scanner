@@ -86,11 +86,18 @@ Generated 2026-12-12 with npm 11.17.0, lockfileVersion 3. Real npm output for pa
 
 ### `osv-records/`
 
-Real OSV advisory records, saved exactly as `GET https://api.osv.dev/v1/vulns/{id}` returned them, for tests that must not depend on the network (tracker 9.2, and the matcher in week 10).
+Real OSV advisory records, saved exactly as `GET https://api.osv.dev/v1/vulns/{id}` returned them, for tests that must not depend on the network (tracker 9.2, and the matcher, 10.1).
 
 | File | Fetched | What it shows |
 | --- | --- | --- |
 | `GHSA-35jh-r3h4-6jhm.json` | 2026-12-15 | Command Injection in lodash (CVE-2021-23337). One advisory listing several packages (`lodash`, `lodash-es`, …), each with its own range (`introduced 0`, `fixed 4.17.21` for lodash); CVSS 3.1 vector; `modified` with nanoseconds |
+| `GHSA-5rqg-jm4f-cqx7.json` | 2026-12-15 | colors (sabotaged release). `introduced 1.4.1`, `last_affected 1.4.2` (1.4.2 still affected), plus a second colors entry that only lists the pre-release `1.4.44-liberty-2`; GitHub label HIGH, no CVSS vector |
+| `GHSA-9x64-5r7x-2q53.json` | 2026-12-15 | flatmap-stream (malicious). No range at all, only `versions: ["0.1.1"]` |
+| `MAL-2025-20690.json` | 2026-12-15 | flatmap-stream from the OpenSSF malicious-packages list. `introduced 0` and nothing else (every version); no severity of any kind |
+| `GHSA-67hx-6x53-jw92.json` | 2026-12-15 | Babel arbitrary code execution. Two entries for `@babel/traverse` in one advisory (`<7.23.2`, and `>=8.0.0-alpha.0 <8.0.0-alpha.4`), plus `babel-traverse` with no fix |
+| `GHSA-8hfj-j24r-96c4.json` | 2026-12-15 | moment path traversal. npm `moment` `<2.29.2`, plus NuGet's `Moment.js` with an `ECOSYSTEM` range and a full versions list (another ecosystem, must be ignored) |
+| `GHSA-c59h-r6p8-q9wc.json` | 2026-12-15 | next. `introduced 0.9.9`, `fixed 13.4.20-canary.13`: a fix in a pre-release, so canary versions must be ordered by SemVer; GitHub label LOW, no CVSS vector |
+| `GHSA-3h52-269p-cp9r.json` | 2026-12-15 | next dev-server information exposure. Two entries for `next`: a `SEMVER` range `>=15.0.0 <15.2.2`, and an `ECOSYSTEM` range written `introduced 13.0` (a shortened version), `fixed 14.2.30`. OSV reads 13.0 as 13.0.0 (tracker 10.3, D35) |
 
 Never edit these by hand; fetch them again and update the date.
 
