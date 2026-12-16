@@ -27,8 +27,8 @@ export function SamplePage() {
       <div role="note" aria-label="Sample report" className="grid gap-1 rounded-xl border border-rule bg-brand-soft px-5 py-4">
         <p className="font-bold">Sample report</p>
         <p className="text-sm">
-          This is a real DepGuard scan of a small Express API's lockfile, made on {day.format(new Date(scan.createdAt))} with advisory data
-          from OSV. Newer advisories may exist since then.{' '}
+          This is a demo project made for this sample, not anyone's data: a small Express API's lockfile, scanned by DepGuard on{' '}
+          {day.format(new Date(scan.createdAt))} with real advisory data from OSV. Newer advisories may exist since then.{' '}
           <Link to={start} className={linkClass}>
             Scan your own lockfile
           </Link>

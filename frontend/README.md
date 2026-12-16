@@ -34,8 +34,8 @@ In development, Vite forwards every `/api/...` request to the backend on `http:/
 | `/projects/:projectId` | Project page: upload, recent scans with status and findings, edit and delete (wireframe 04) | The project's owner |
 | `/projects/:projectId/history` | Scan history: new and resolved findings between scans (wireframe 08) | The project's owner |
 | `/scans/:scanId` | A scan: its status while it runs, then the results with severity tiles, filters and findings (wireframes 05, 06) | The owner of the scan's project |
-| `/` | Landing page (wireframe 01): what DepGuard does, with the sample scan's real numbers | Anyone |
-| `/sample` | Public sample report: the results page with a stored real scan (guide D43), no account needed | Anyone |
+| `/` | Landing page (wireframe 01): what DepGuard does, with the demo project's numbers | Visitors; a signed-in user goes to `/projects` (D45) |
+| `/sample` | Public sample report: the results page with a stored scan of a demo project (guide D43), no account needed | Anyone |
 | anything else | Page not found | Anyone |
 
 The session is an `httpOnly` cookie set by the backend, so the page can't read it. On load, `AuthProvider` asks `GET /api/auth/me` who is signed in; until it answers, guarded pages show "Loading…". Routing uses React Router 8 (`react-router`; the old `react-router-dom` package no longer exists).

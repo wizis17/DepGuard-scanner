@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, Navigate } from 'react-router'
 import type { Finding } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { primaryButton, secondaryButton } from '../components/button-styles'
@@ -63,10 +63,23 @@ function Excerpt() {
   )
 }
 
-/** / — the public landing page (tracker 12.3, wireframe 1). All its data is the stored sample scan. */
+/**
+ * / — the public landing page (tracker 12.3, wireframe 1), for visitors. A signed-in user goes
+ * straight to their projects (style guide §6): the landing page explains DepGuard to newcomers,
+ * returning users come for their work. All its data is the stored demo scan.
+ */
 export function LandingPage() {
   const { state } = useAuth()
-  const start = state.status === 'signed-in' ? '/projects' : '/sign-up'
+  // Until the session is known, show nothing of the page, so a signed-in user never sees it flash.
+  if (state.status === 'checking') {
+    return (
+      <p role="status" className="grid min-h-[50dvh] place-items-center text-muted">
+        Loading…
+      </p>
+    )
+  }
+  if (state.status === 'signed-in') return <Navigate to="/projects" replace />
+  const start = '/sign-up'
 
   return (
     <main className="mx-auto grid max-w-6xl gap-16 px-4 py-12 sm:px-6">
@@ -115,7 +128,7 @@ export function LandingPage() {
             See the full sample report
           </Link>
         </div>
-        <p className="text-sm text-muted">A real DepGuard scan of a small Express API ({scan.packages.total} packages).</p>
+        <p className="text-sm text-muted">A demo project (a small Express API, {scan.packages.total} packages) scanned by DepGuard.</p>
         <SeverityTiles scan={scan} />
         <FindingsTable
           findings={findings.slice(0, 3)}

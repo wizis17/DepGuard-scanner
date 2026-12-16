@@ -103,7 +103,8 @@ The restyle keeps DepGuard's page structure exactly as built (guards in `fronten
 | --- | --- | --- |
 | No account, or signed out | Landing `/`, sample report `/sample`, sign in `/sign-in`, sign up `/sign-up` | Public header (logo, How it works, Sample report, GitHub, Sign in); no sidebar |
 | Signed in | Projects `/projects`, a project `/projects/:id`, its history `/projects/:id/history`, a scan's results `/scans/:id` (finding panel `?finding=`) | App frame with sidebar |
-| Signed in, on a public page | The landing page and sample stay open; the header offers "Your projects" instead of "Sign in" | Public header |
+| Signed in, opening `/` | Goes straight to their projects (D45): the landing page is for newcomers; nothing of it is shown while the session is being checked, so it never flashes | — |
+| Signed in, opening `/sample` | Stays open; the header offers "Your projects" instead of "Sign in"; also reachable from the sidebar (Sample report) | Public header |
 
 ```mermaid
 flowchart LR
@@ -120,7 +121,7 @@ flowchart LR
 
 - A signed-out visitor who opens a signed-in page (e.g. a shared results link) is sent to sign in and brought back to that page afterwards.
 - A signed-in user who opens sign in or sign up goes to their projects (or the page they came for).
-- The public pages never show a user's data; the sample uses only the stored sample scan (D43).
+- The public pages never show anyone's data: the sample is a demo project made for it (D43), and only its advisory data from OSV is real.
 
 ## 7. Layout
 

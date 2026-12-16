@@ -16,7 +16,9 @@ describe('public sample report (/sample, tracker 12.3)', () => {
     const { server } = await openSample()
 
     const note = screen.getByRole('note', { name: 'Sample report' })
-    expect(note).toHaveTextContent('real DepGuard scan')
+    // A demo project made for the sample: nobody's real project; only the advisory data is real.
+    expect(note).toHaveTextContent('demo project')
+    expect(note).toHaveTextContent('real advisory data from OSV')
     expect(note).toHaveTextContent('16 Dec 2026')
     expect(within(note).getByRole('link', { name: 'Scan your own lockfile' })).toHaveAttribute('href', '/sign-up')
 

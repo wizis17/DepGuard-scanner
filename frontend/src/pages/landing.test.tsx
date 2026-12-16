@@ -73,14 +73,23 @@ describe('landing page (/, tracker 12.3, wireframe 1)', () => {
     )
   })
 
-  it('offers a signed-in user their projects instead of sign-in', async () => {
+  it('sends a signed-in user straight to their projects: the landing page is for newcomers', async () => {
     fakeServer({ signedIn: true })
     renderAt('/')
-    await hero()
 
-    const header = screen.getByRole('banner')
-    expect(await within(header).findByRole('link', { name: 'Your projects' })).toHaveAttribute('href', '/projects')
-    expect(within(header).queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/projects')
+    expect(await screen.findByRole('heading', { name: 'Create your first project' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Find known vulnerabilities in your npm dependencies' })).not.toBeInTheDocument()
+  })
+
+  it('shows nothing of the landing page while it is still checking who is signed in, so a signed-in user never sees it flash', async () => {
+    const server = fakeServer({ signedIn: true })
+    let answer = () => {}
+    server.override('GET /api/auth/me', () => new Promise((resolve) => (answer = () => resolve(server.json(200, { user: server.session })))))
+    renderAt('/')
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading')
+    expect(screen.queryByRole('heading', { name: 'Find known vulnerabilities in your npm dependencies' })).not.toBeInTheDocument()
+    answer()
+    expect(await screen.findByRole('heading', { name: 'Create your first project' })).toBeInTheDocument()
   })
 })
