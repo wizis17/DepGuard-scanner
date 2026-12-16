@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { getFinding, type FindingDetail, type PathStep, type Severity } from '../api/projects'
+import { getFinding, type ApiResult, type FindingDetail, type PathStep, type Severity } from '../api/projects'
 import { secondaryButton } from './button-styles'
 import { FormAlert } from './form'
 import { SeverityBadge } from './SeverityBadge'
@@ -8,8 +8,11 @@ type Load = { status: 'loading' } | { status: 'not-found' } | { status: 'failed'
 
 const LABELS: Record<Severity, string> = { CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', UNKNOWN: 'Unknown' }
 
-async function loadFinding(findingId: string, sessionEnded: () => void): Promise<Load> {
-  const result = await getFinding(findingId)
+/** Where the panel gets a finding: the API, or the stored sample on /sample (12.3). */
+export type FetchFinding = (findingId: string) => Promise<ApiResult<FindingDetail>>
+
+async function loadFinding(findingId: string, sessionEnded: () => void, fetchFinding: FetchFinding): Promise<Load> {
+  const result = await fetchFinding(findingId)
   if (result.ok) return { status: 'ready', finding: result.value }
   if (result.kind === 'signed-out') sessionEnded()
   return result.kind === 'not-found' ? { status: 'not-found' } : { status: 'failed' }
@@ -28,15 +31,20 @@ function stepText(step: PathStep, projectName: string) {
   return step.version ? `${step.name}@${step.version}` : step.name
 }
 
-/** "example.com (advisory)": where a reference goes, from its own URL. */
+/**
+ * "github.com/substack/minimist/commit/… (fix)": where a reference goes, from its own URL. The
+ * path is kept (shortened), since an advisory often has a dozen links on the same site.
+ */
 function referenceLabel({ type, url }: { type: string; url: string }) {
-  let host = url
+  let place = url
   try {
-    host = new URL(url).host
+    const { host, pathname } = new URL(url)
+    const path = pathname.replace(/\/$/, '')
+    place = host + (path.length > 40 ? `${path.slice(0, 39)}…` : path)
   } catch {
     // Not a URL the browser can read; show it as given.
   }
-  return `${host} (${type.toLowerCase()})`
+  return `${place} (${type.toLowerCase()})`
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -154,11 +162,13 @@ export function FindingPanel({
   projectName,
   onClose,
   sessionEnded,
+  fetchFinding = getFinding,
 }: {
   findingId: string
   projectName: string
   onClose: () => void
   sessionEnded: () => void
+  fetchFinding?: FetchFinding
 }) {
   // Kept with the finding it belongs to, so opening another one shows "Loading…" until it arrives.
   const [loaded, setLoaded] = useState<{ id: string; load: Load } | null>(null)
@@ -166,13 +176,13 @@ export function FindingPanel({
 
   useEffect(() => {
     let current = true
-    void loadFinding(findingId, sessionEnded).then((load) => {
+    void loadFinding(findingId, sessionEnded, fetchFinding).then((load) => {
       if (current) setLoaded({ id: findingId, load })
     })
     return () => {
       current = false
     }
-  }, [findingId, sessionEnded])
+  }, [findingId, sessionEnded, fetchFinding])
 
   useEffect(() => {
     closeButton.current?.focus()
@@ -212,7 +222,7 @@ export function FindingPanel({
               className={secondaryButton}
               onClick={() => {
                 setLoaded(null)
-                void loadFinding(findingId, sessionEnded).then((next) => setLoaded({ id: findingId, load: next }))
+                void loadFinding(findingId, sessionEnded, fetchFinding).then((next) => setLoaded({ id: findingId, load: next }))
               }}
             >
               Try again

@@ -52,6 +52,7 @@ Tracker step **4.1**, created 2026-12-01. Nine screens in the order a developer 
 | 5 and 6 | Progress at `/scans/:scanId/progress` with live steps; results at `/scans/:scanId` | One route, `/scans/:scanId`: status while queued or running, results once finished | Guide D38 |
 | 6 Results | "Comes from" with the dependency chain; "Export report" button | The chain since 12.2 ("Direct", or e.g. "debug › ms"; "Transitive" for scans from before 12.2); no export button until 13.2 | Guide D40, D41; tracker 13.2 |
 | 6 Results, phone | A separate list | The same table, its rows stacked as cards below 768 px, so each finding is in the page once | Screen readers and tests read one list |
+| 1 Landing | Sample with made-up dates and counts (142 packages, 11 findings); "CSV and PDF export" under What you get | A real scan of `test-fixtures/npm-sample` (54 packages, 23 findings); export left out until 13.2 is built, "Fixed-version guidance" mentions the dependency paths | Guide D43 |
 | 7 Finding detail | `?finding=qs-GHSA-…` (name and advisory); "Suggested fix" box | `?finding=<finding id>` (unique even for two copies of a package); the suggested fix comes with 13.1; the advisory's own links are listed under "More about this advisory" | Guide D42 |
 
 ## Open decisions found while designing

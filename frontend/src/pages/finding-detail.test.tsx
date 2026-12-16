@@ -127,7 +127,7 @@ describe('finding detail panel (tracker 12.2, wireframe 7)', () => {
     expect(within(details).getByRole('heading', { name: 'Prototype pollution in qs' })).toBeInTheDocument()
     expect(within(details).getByText('High, CVSS score 7.5')).toBeInTheDocument()
     expect(within(details).getByText('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H')).toBeInTheDocument()
-    const advisory = within(details).getByRole('link', { name: /GHSA-hrpp-h998-j3pp/ })
+    const advisory = within(details).getByRole('link', { name: /GHSA-hrpp-h998-j3pp.*opens osv.dev/ })
     expect(advisory).toHaveAttribute('href', 'https://osv.dev/vulnerability/GHSA-hrpp-h998-j3pp')
     expect(advisory).toHaveAttribute('rel', 'noopener noreferrer')
     expect(within(details).getByText('Also CVE-2022-24999')).toBeInTheDocument()
@@ -140,7 +140,11 @@ describe('finding detail panel (tracker 12.2, wireframe 7)', () => {
       'shop-api › express@4.17.1 › qs@6.7.0',
       'shop-api › express@4.17.1 › body-parser@1.19.0 › qs@6.7.0',
     ])
-    expect(within(details).getByRole('link', { name: /github\.com/ })).toHaveAttribute('href', 'https://github.com/advisories/GHSA-hrpp-h998-j3pp')
+    // Host and path, so several links on one site can be told apart.
+    expect(within(details).getByRole('link', { name: 'github.com/advisories/GHSA-hrpp-h998-j3pp (advisory)' })).toHaveAttribute(
+      'href',
+      'https://github.com/advisories/GHSA-hrpp-h998-j3pp',
+    )
   })
 
   it('says what is missing instead of guessing: no severity, no range, no fix, no recorded paths', async () => {

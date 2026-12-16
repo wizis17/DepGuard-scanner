@@ -35,9 +35,10 @@ describe('route guard', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it('opens projects from the root path', async () => {
+  it('shows the public landing page at the root path, one click away from the projects of a signed-in user (tracker 12.3)', async () => {
     fakeServer({ signedIn: true })
-    renderAt('/')
+    const user = renderAt('/')
+    await user.click(await screen.findByRole('link', { name: 'Your projects' }))
     expect(await projectsHeading()).toBeInTheDocument()
   })
 
