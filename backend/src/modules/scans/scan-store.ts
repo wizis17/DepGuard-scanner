@@ -11,6 +11,8 @@ export interface DependencyRow {
   uncheckedReason: string | null;
 }
 
+import type { PathStep } from "./dependency-paths.js";
+
 /** The database's `Severity` enum, most severe first (guide §11). */
 export const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -54,6 +56,31 @@ export interface FindingRow {
   affectedRange: string | null;
   /** null: the advisory gives no fix (shown as "Not provided", D3). */
   fixedVersion: string | null;
+  /**
+   * Package names on the shortest way into the project, ending with this package ("Comes from",
+   * tracker 12.2); null when the scan has no paths recorded (scans from before 12.2).
+   */
+  via: string[] | null;
+}
+
+/** Everything the finding panel shows (tracker 12.2, wireframe 7). */
+export interface FindingDetail extends FindingRow {
+  scanId: string;
+  /** Other ids of the same advisory, e.g. CVE ids. */
+  aliases: string[];
+  /** Where the severity came from (D34): GitHub's label, the CVSS 3 score, or nothing. */
+  severitySource: "github" | "cvss" | "none";
+  cvssScore: number | null;
+  cvssVector: string | null;
+  /** The advisory on osv.dev, DepGuard's source. */
+  advisoryUrl: string;
+  /** The advisory's own links; only http(s), since they come from outside. */
+  references: { type: string; url: string }[];
+  /** How the package gets into the project, shortest first (D40). */
+  paths: PathStep[][];
+  morePaths: boolean;
+  /** false for scans from before 12.2, which recorded no paths. */
+  pathsRecorded: boolean;
 }
 
 /** Like ProjectStore: every method takes the signed-in user's id and only sees that user's data. */
@@ -64,7 +91,15 @@ export interface ScanStore {
   getScan(scanId: string, userId: string): Promise<ScanDetail | null>;
   /** The scan's findings in display order (see compareFindings), only the given severities if any; null if not the user's. */
   listFindings(scanId: string, userId: string, severities?: Severity[]): Promise<FindingRow[] | null>;
+  /** One finding with its advisory details and paths; null if it isn't the user's. */
+  getFinding(findingId: string, userId: string): Promise<FindingDetail | null>;
 }
+
+/** The advisory's page on osv.dev. */
+export const osvUrl = (osvId: string) => `https://osv.dev/vulnerability/${encodeURIComponent(osvId)}`;
+
+/** Only web links: a reference from an advisory is outside input, and a javascript: link would run when clicked. */
+export const webLinksOnly = (references: { type: string; url: string }[]) => references.filter((r) => /^https?:\/\//i.test(r.url));
 
 /** Zero for every severity group. */
 export const noFindings = (): Record<Severity, number> => ({ CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 });

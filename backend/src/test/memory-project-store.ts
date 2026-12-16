@@ -6,17 +6,33 @@ import type { SkippedEntry } from "../modules/parser/lockfile.js";
 import type { ManifestWarning } from "../modules/parser/manifest-check.js";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
+import { pathsTo, type GraphPackage } from "../modules/scans/dependency-paths.js";
 import {
   compareDependencies,
   compareFindings,
   noFindings,
+  osvUrl,
+  webLinksOnly,
   type DependencyRow,
+  type FindingDetail,
   type FindingRow,
   type ScanStore,
 } from "../modules/scans/scan-store.js";
 
-/** A finding as tests give it: the package by name and version, plus what the scan run would save. */
-type MemoryFinding = SnapshotFinding & { id?: string; affectedRange?: string | null; fixedVersion?: string | null };
+/** A finding as tests give it: the package by name and version, plus what the scan run and advisory would add. */
+type MemoryFinding = SnapshotFinding & {
+  id?: string;
+  affectedRange?: string | null;
+  fixedVersion?: string | null;
+  aliases?: string[];
+  severitySource?: FindingDetail["severitySource"];
+  cvssScore?: number | null;
+  cvssVector?: string | null;
+  references?: { type: string; url: string }[];
+};
+
+/** A saved package; `requiredBy` stays inside the store, like the Prisma column. */
+type MemoryDependency = DependencyRow & { requiredBy: string[] };
 
 interface Row {
   userId: string;
@@ -36,7 +52,7 @@ export function createMemoryProjectStore() {
   /** Scan id → its project id, packages, skipped entries and warnings. Deleting a project hides its scans, like the cascade. */
   const scanRows = new Map<
     string,
-    { projectId: string; dependencies: DependencyRow[]; skipped: SkippedEntry[]; warnings: ManifestWarning[]; findings: MemoryFinding[] }
+    { projectId: string; dependencies: MemoryDependency[]; skipped: SkippedEntry[]; warnings: ManifestWarning[]; findings: MemoryFinding[] }
   >();
   let counter = 0;
 
@@ -89,7 +105,7 @@ export function createMemoryProjectStore() {
       row.scans.unshift(scan);
       scanRows.set(scan.id, {
         projectId,
-        dependencies: dependencies.map(({ name, version, isDirect, isDev, path }) => ({
+        dependencies: dependencies.map(({ name, version, isDirect, isDev, path, requiredBy }) => ({
           id: randomUUID(),
           name,
           version,
@@ -97,6 +113,7 @@ export function createMemoryProjectStore() {
           isDev,
           path,
           uncheckedReason: null,
+          requiredBy: [...requiredBy],
         })),
         skipped: structuredClone(skipped),
         warnings: structuredClone(warnings),
@@ -106,11 +123,21 @@ export function createMemoryProjectStore() {
     },
   };
 
+  /** The scan's packages as a graph for the dependency paths (D40). */
+  const graphOf = (scanId: string) =>
+    new Map<string, GraphPackage>(
+      scanRows.get(scanId)!.dependencies.map((d) => [d.path!, { key: d.path!, name: d.name, version: d.version, requiredBy: d.requiredBy }]),
+    );
+  const pathsRecorded = (scanId: string) => scanRows.get(scanId)!.dependencies.some((d) => d.requiredBy.length > 0);
+
   /** A finding joined with its package copy, as the Prisma store gives it. */
   const findingRows = (scanId: string): FindingRow[] => {
     const scan = scanRows.get(scanId)!;
+    const graph = graphOf(scanId);
+    const recorded = pathsRecorded(scanId);
     return scan.findings.map((f) => {
       const dependency = scan.dependencies.find((d) => d.name === f.packageName && d.version === f.version)!;
+      const shortest = recorded ? pathsTo(dependency.path!, graph, 1).paths[0] : undefined;
       return {
         id: f.id!,
         severity: f.severity,
@@ -123,6 +150,7 @@ export function createMemoryProjectStore() {
         summary: f.summary,
         affectedRange: f.affectedRange ?? null,
         fixedVersion: f.fixedVersion ?? null,
+        via: shortest ? shortest.flatMap((step) => (step.kind === "package" ? [step.name] : [])) : null,
       };
     });
   };
@@ -130,7 +158,7 @@ export function createMemoryProjectStore() {
   const scans: ScanStore = {
     async listDependencies(scanId, userId) {
       const scan = myScan(scanId, userId);
-      return scan ? scan.dependencies.map((dependency) => ({ ...dependency })).sort(compareDependencies) : null;
+      return scan ? scan.dependencies.map(({ requiredBy: _inside, ...dependency }) => ({ ...dependency })).sort(compareDependencies) : null;
     },
     async getScan(scanId, userId) {
       const scan = myScan(scanId, userId);
@@ -157,6 +185,28 @@ export function createMemoryProjectStore() {
         findingCount: scan.findings.length,
       };
     },
+    async getFinding(findingId, userId) {
+      for (const [scanId, scan] of scanRows) {
+        const f = scan.findings.find((x) => x.id === findingId);
+        if (!f || !myScan(scanId, userId)) continue;
+        const row = findingRows(scanId).find((x) => x.id === findingId)!;
+        const { paths, more } = pathsRecorded(scanId) ? pathsTo(row.path!, graphOf(scanId)) : { paths: [], more: false };
+        return {
+          ...row,
+          scanId,
+          aliases: f.aliases ?? [],
+          severitySource: f.severitySource ?? (f.severity === "UNKNOWN" ? "none" : "github"),
+          cvssScore: f.cvssScore ?? null,
+          cvssVector: f.cvssVector ?? null,
+          advisoryUrl: osvUrl(f.osvId),
+          references: webLinksOnly(f.references ?? []),
+          paths,
+          morePaths: more,
+          pathsRecorded: pathsRecorded(scanId),
+        };
+      }
+      return null;
+    },
     async listFindings(scanId, userId, severities) {
       if (!myScan(scanId, userId)) return null;
       return findingRows(scanId)
@@ -169,6 +219,7 @@ export function createMemoryProjectStore() {
     async isOwner(resource, id, userId) {
       if (resource === "project") return mine(id, userId) !== undefined;
       if (resource === "scan") return myScan(id, userId) !== undefined;
+      if (resource === "finding") return [...scanRows].some(([scanId, scan]) => scan.findings.some((f) => f.id === id) && myScan(scanId, userId));
       return false;
     },
   };

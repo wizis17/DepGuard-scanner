@@ -13,6 +13,12 @@ export interface LockfileDependency {
   isDev: boolean;
   /** Key in the lockfile "packages" map, e.g. "node_modules/a/node_modules/b". */
   path: string;
+  /**
+   * Lockfile keys of everything that loads this copy (tracker 12.2, D40): "" for the project,
+   * "packages/web" for a workspace, "node_modules/express" for another package. Sorted. The
+   * paths "how it gets into your project" are traced through these.
+   */
+  requiredBy: string[];
 }
 
 /** A package the lockfile lists but that cannot be checked; the scan must report it, not hide it. */
@@ -61,6 +67,15 @@ const isOffRegistry = (resolved: unknown) =>
  * characters).
  */
 const MAX_V1_PATH_CHARACTERS = 20_000_000;
+
+/**
+ * Tracing who requires each package (D40) looks every requirement up Node's way, walking up the
+ * folders. A crafted file (deep nesting, thousands of requirements per entry) can make that walk
+ * huge: 1.2 MB took 5.7 s before this cap and 200 levels didn't finish in 2 minutes. Real
+ * lockfiles build about 200 characters of keys per entry (DepGuard's own backend lockfile:
+ * 78,031 for 392 entries), so the cap leaves room for about 100,000 packages.
+ */
+const MAX_LOOKUP_CHARACTERS = 20_000_000;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -128,6 +143,7 @@ export function readLockfile(json: Record<string, unknown>, manifest?: Record<st
   const packages = shape.layout === "packages" ? shape.packages : treeToPackages(shape.tree, manifest!);
 
   const directPaths = findDirectPaths(packages);
+  const requirers = findRequirers(packages);
 
   const dependencies: LockfileDependency[] = [];
   const skipped: SkippedEntry[] = [];
@@ -162,6 +178,7 @@ export function readLockfile(json: Record<string, unknown>, manifest?: Record<st
       isDirect: directPaths.has(path),
       isDev: entry.dev === true,
       path,
+      requiredBy: [...(requirers.get(path) ?? [])].sort(),
     });
   }
   return { dependencies, skipped };
@@ -212,8 +229,10 @@ function fromV1Entry(entry: Record<string, unknown>): PackageEntry {
   if (typeof version !== "string") return { dev };
   // A local folder ("file:../shared") is the user's own code, like a v2 link.
   if (version.startsWith("file:")) return { link: true };
+  // v1 keeps what a package needs in "requires"; its "dependencies" are the copies nested inside it.
+  const dependencies = isObject(entry.requires) ? entry.requires : undefined;
   const alias = /^npm:(@[^/@]+\/[^@]+|[^@]+)@(.+)$/.exec(version);
-  return alias ? { name: alias[1], version: alias[2], dev } : { version, dev };
+  return alias ? { name: alias[1], version: alias[2], dev, dependencies } : { version, dev, dependencies };
 }
 
 /**
@@ -242,14 +261,51 @@ function findDirectPaths(packages: Record<string, unknown>): Set<string> {
 }
 
 /**
+ * Tracker 12.2, D40. For each lockfile key, the keys that load it: every entry's dependencies,
+ * optionalDependencies and peerDependencies, looked up the way Node does (resolveFrom), so each
+ * requirer points at the copy it really gets. devDependencies count only for the user's own
+ * folders: npm doesn't install a package's own devDependencies.
+ */
+function findRequirers(packages: Record<string, unknown>): Map<string, Set<string>> {
+  const requirers = new Map<string, Set<string>>();
+  const budget = { characters: MAX_LOOKUP_CHARACTERS };
+  for (const [key, value] of Object.entries(packages)) {
+    if (!isObject(value)) continue;
+    const entry: PackageEntry = value;
+    const own = !key.includes(NODE_MODULES);
+    const required = [
+      ...keysOf(entry.dependencies),
+      ...keysOf(entry.optionalDependencies),
+      ...keysOf(entry.peerDependencies),
+      ...(own ? keysOf(entry.devDependencies) : []),
+    ];
+    for (const name of required) {
+      const found = resolveFrom(packages, key, name, budget);
+      // Over budget: a file crafted to make lookups explode. No paths for it, rather than a stuck server.
+      if (budget.characters < 0) return new Map();
+      if (found === undefined || found === key) continue;
+      requirers.set(found, (requirers.get(found) ?? new Set<string>()).add(key));
+    }
+  }
+  return requirers;
+}
+
+/**
  * The lockfile key Node would load `name` from when required in `folder`: the folder's own
  * node_modules, then each parent folder's, up to the project root. A folder outside the project
  * ("../shared") stops at "..": the project's node_modules is not one of its parents.
  */
-function resolveFrom(packages: Record<string, unknown>, folder: string, name: string): string | undefined {
+function resolveFrom(
+  packages: Record<string, unknown>,
+  folder: string,
+  name: string,
+  budget: { characters: number } = { characters: Infinity },
+): string | undefined {
   let dir = folder;
   for (;;) {
     const key = (dir === "" ? "" : `${dir}/`) + NODE_MODULES + name;
+    budget.characters -= key.length;
+    if (budget.characters < 0) return undefined;
     if (Object.hasOwn(packages, key)) return key;
     if (dir === "" || dir.split("/").every((part) => part === "..")) return undefined;
     dir = dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "";

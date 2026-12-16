@@ -201,6 +201,8 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
         },
       })
     },
+    // Tracker 12.2. Page tests that open a finding override this.
+    'GET /api/findings/:id': () => (session ? notFound() : signInRequired()),
     'GET /api/scans/:id/findings': (_body, { id }) => {
       if (!session) return signInRequired()
       const known = [...projects.values()].some((p) => p.ownerId === session!.id && p.scans.some((s) => s.id === id))

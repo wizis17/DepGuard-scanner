@@ -213,6 +213,28 @@ export interface Finding {
   affectedRange: string | null
   /** null: the advisory gives no fix ("Not provided"). */
   fixedVersion: string | null
+  /** Package names on the shortest way in, ending with this one; null if the scan recorded no paths (D40). */
+  via: string[] | null
+}
+
+/** One step of "how it gets into your project". */
+export type PathStep =
+  | { kind: 'project' }
+  | { kind: 'folder'; folder: string }
+  | { kind: 'package'; name: string; version: string | null }
+
+/** Everything the finding panel shows (tracker 12.2). */
+export interface FindingDetail extends Finding {
+  scanId: string
+  aliases: string[]
+  severitySource: 'github' | 'cvss' | 'none'
+  cvssScore: number | null
+  cvssVector: string | null
+  advisoryUrl: string
+  references: { type: string; url: string }[]
+  paths: PathStep[][]
+  morePaths: boolean
+  pathsRecorded: boolean
 }
 
 const scanUrl = (id: string) => `/api/scans/${encodeURIComponent(id)}`
@@ -223,4 +245,8 @@ export function getScan(scanId: string, fetchImpl: typeof fetch = fetch) {
 
 export function listFindings(scanId: string, fetchImpl: typeof fetch = fetch) {
   return request(fetchImpl, `${scanUrl(scanId)}/findings`, undefined, (body) => body.findings as Finding[])
+}
+
+export function getFinding(findingId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, `/api/findings/${encodeURIComponent(findingId)}`, undefined, (body) => body.finding as FindingDetail)
 }

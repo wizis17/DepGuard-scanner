@@ -20,7 +20,7 @@ describe("parseLockfile — package names", () => {
     );
 
     expect(deps).toEqual([
-      { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/my-lodash" },
+      { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/my-lodash", requiredBy: [""] },
     ]);
   });
 });
@@ -66,9 +66,9 @@ describe("parseLockfile — direct vs transitive", () => {
     );
 
     expect(deps).toEqual([
-      { name: "a", version: "1.0.0", isDirect: true, isDev: false, path: "node_modules/a" },
-      { name: "lodash", version: "3.10.1", isDirect: false, isDev: false, path: "node_modules/a/node_modules/lodash" },
-      { name: "lodash", version: "4.17.21", isDirect: true, isDev: false, path: "node_modules/lodash" },
+      { name: "a", version: "1.0.0", isDirect: true, isDev: false, path: "node_modules/a", requiredBy: [""] },
+      { name: "lodash", version: "3.10.1", isDirect: false, isDev: false, path: "node_modules/a/node_modules/lodash", requiredBy: ["node_modules/a"] },
+      { name: "lodash", version: "4.17.21", isDirect: true, isDev: false, path: "node_modules/lodash", requiredBy: [""] },
     ]);
   });
 
@@ -205,8 +205,9 @@ describe("parseLockfile — lockfile v1, the npm 6 dependencies tree (tracker 7.
     );
 
     expect(deps).toEqual([
-      { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
-      { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
+      { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug", requiredBy: [""] },
+      // v1 lists what a package needs under "requires" (tracker 12.2, D40).
+      { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms", requiredBy: ["node_modules/debug"] },
     ]);
   });
 
@@ -368,10 +369,10 @@ describe("parseLockfile — real fixture", () => {
 
     // Hand-checked against test-fixtures/npm-basic/package-lock.json
     expect(deps).toEqual([
-      { name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms" },
-      { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
-      { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
-      { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
+      { name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms", requiredBy: [""] },
+      { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug", requiredBy: [""] },
+      { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash", requiredBy: [""] },
+      { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms", requiredBy: ["node_modules/debug"] },
     ]);
   });
 
@@ -416,12 +417,12 @@ describe("parseLockfile — real fixture", () => {
     // Hand-checked against test-fixtures/npm-v1 (see its README entry)
     expect(parsed).toEqual({
       dependencies: [
-        { name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms" },
-        { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
-        { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/debug/node_modules/ms" },
-        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
-        { name: "ms", version: "2.1.3", isDirect: true, isDev: false, path: "node_modules/ms" },
-        { name: "lodash", version: "4.17.15", isDirect: true, isDev: false, path: "node_modules/old-lodash" },
+        { name: "@types/ms", version: "0.7.34", isDirect: true, isDev: true, path: "node_modules/@types/ms", requiredBy: [""] },
+        { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug", requiredBy: [""] },
+        { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/debug/node_modules/ms", requiredBy: ["node_modules/debug"] },
+        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash", requiredBy: [""] },
+        { name: "ms", version: "2.1.3", isDirect: true, isDev: false, path: "node_modules/ms", requiredBy: [""] },
+        { name: "lodash", version: "4.17.15", isDirect: true, isDev: false, path: "node_modules/old-lodash", requiredBy: [""] },
       ],
       skipped: [],
     });
@@ -433,12 +434,116 @@ describe("parseLockfile — real fixture", () => {
     // Hand-checked against test-fixtures/npm-workspaces (see its README entry)
     expect(parsed).toEqual({
       dependencies: [
-        { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug" },
-        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
-        { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms" },
-        { name: "ms", version: "2.1.3", isDirect: true, isDev: false, path: "packages/web/node_modules/ms" },
+        { name: "debug", version: "2.6.9", isDirect: true, isDev: false, path: "node_modules/debug", requiredBy: [""] },
+        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash", requiredBy: ["packages/api"] },
+        { name: "ms", version: "2.0.0", isDirect: false, isDev: false, path: "node_modules/ms", requiredBy: ["node_modules/debug"] },
+        { name: "ms", version: "2.1.3", isDirect: true, isDev: false, path: "packages/web/node_modules/ms", requiredBy: ["packages/web"] },
       ],
       skipped: [],
     });
+  });
+});
+
+describe("parseLockfile — who requires each package (tracker 12.2, D40)", () => {
+  const requiredBy = (packages: Record<string, unknown>) =>
+    Object.fromEntries(parseLockfile(lock(packages)).dependencies.map((d) => [d.path, d.requiredBy]));
+
+  it("records every folder or package that loads this copy, sorted, so the paths to it can be traced", () => {
+    expect(
+      requiredBy({
+        "": { dependencies: { debug: "2.6.9" } },
+        "packages/web": { dependencies: { debug: "2.6.9" } },
+        "node_modules/web": { link: true, resolved: "packages/web" },
+        "node_modules/express": { version: "4.17.1", dependencies: { debug: "2.6.9" } },
+        "node_modules/debug": { version: "2.6.9" },
+      }),
+    ).toEqual({ "node_modules/express": [], "node_modules/debug": ["", "node_modules/express", "packages/web"] });
+  });
+
+  it("follows Node's lookup: a nested copy is required by the package it is nested in, not the hoisted one", () => {
+    expect(
+      requiredBy({
+        "": { dependencies: { a: "1.0.0", ms: "2.1.3" } },
+        "node_modules/a": { version: "1.0.0", dependencies: { ms: "2.0.0" } },
+        "node_modules/a/node_modules/ms": { version: "2.0.0" },
+        "node_modules/ms": { version: "2.1.3" },
+      }),
+    ).toEqual({ "node_modules/a": [""], "node_modules/a/node_modules/ms": ["node_modules/a"], "node_modules/ms": [""] });
+  });
+
+  it("counts optional and peer requirements of a package, but not its devDependencies (npm doesn't install those)", () => {
+    expect(
+      requiredBy({
+        "": { dependencies: { a: "1.0.0" } },
+        "node_modules/a": {
+          version: "1.0.0",
+          dependencies: { b: "1" },
+          optionalDependencies: { c: "1" },
+          peerDependencies: { d: "1" },
+          devDependencies: { e: "1" },
+        },
+        "node_modules/b": { version: "1.0.0" },
+        "node_modules/c": { version: "1.0.0" },
+        "node_modules/d": { version: "1.0.0" },
+        "node_modules/e": { version: "1.0.0" },
+      }),
+    ).toEqual({
+      "node_modules/a": [""],
+      "node_modules/b": ["node_modules/a"],
+      "node_modules/c": ["node_modules/a"],
+      "node_modules/d": ["node_modules/a"],
+      "node_modules/e": [],
+    });
+  });
+
+  it("doesn't list a package as its own requirer when it names itself", () => {
+    expect(requiredBy({ "": { dependencies: { a: "1" } }, "node_modules/a": { version: "1.0.0", dependencies: { a: "1" } } })).toEqual({
+      "node_modules/a": [""],
+    });
+  });
+
+  it("keeps a requirer that is itself skipped (e.g. from git), and ignores a requirement that isn't installed", () => {
+    expect(
+      requiredBy({
+        "": { dependencies: { fork: "github:me/fork" } },
+        "node_modules/fork": { version: "1.0.0", resolved: "git+ssh://git@github.com/me/fork.git#abc", dependencies: { ms: "2.0.0", missing: "1" } },
+        "node_modules/ms": { version: "2.0.0" },
+      }),
+    ).toEqual({ "node_modules/ms": ["node_modules/fork"] });
+  });
+});
+
+describe("parseLockfile — a lockfile crafted to make the lookups explode (tracker 12.2)", () => {
+  /** Deep nesting where every level needs thousands of packages: each lookup walks the whole depth. */
+  function crafted(depth: number, names: number) {
+    const requires = Object.fromEntries(Array.from({ length: names }, (_, i) => [`n${i}`, "1"]));
+    const packages: Record<string, unknown> = { "": { dependencies: { p0: "1" } } };
+    let path = "";
+    for (let d = 0; d < depth; d++) {
+      path += `${path ? "/" : ""}node_modules/p${d}`;
+      // Each level also needs the next one, nested inside it.
+      packages[path] = { version: "1.0.0", dependencies: { ...requires, [`p${d + 1}`]: "1" } };
+    }
+    return lock(packages);
+  }
+
+  it("stops tracing who requires what instead of taking minutes, and still reads every package", () => {
+    const started = performance.now();
+    const { dependencies } = parseLockfile(crafted(200, 2000));
+
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(dependencies).toHaveLength(200);
+    expect(dependencies.every((d) => d.requiredBy.length === 0)).toBe(true);
+  });
+
+  it("still traces a normal lockfile in full", () => {
+    const { dependencies } = parseLockfile(crafted(5, 20));
+    expect(dependencies.map((d) => d.requiredBy)).toEqual([
+      [""],
+      ["node_modules/p0"],
+      ["node_modules/p0/node_modules/p1"],
+      ["node_modules/p0/node_modules/p1/node_modules/p2"],
+      ["node_modules/p0/node_modules/p1/node_modules/p2/node_modules/p3"],
+    ]);
   });
 });

@@ -102,6 +102,7 @@ describe("GET /api/scans/:scanId/findings (tracker 12.1)", () => {
       summary: "GHSA-high summary",
       affectedRange: "<4.17.21",
       fixedVersion: "4.17.21",
+      via: ["lodash"],
     });
     // Unknown severity and no fix stay as the advisory gave them (guide D3).
     expect(res.body.findings[2]).toMatchObject({ severity: "UNKNOWN", fixedVersion: null });

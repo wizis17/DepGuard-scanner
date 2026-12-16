@@ -1,5 +1,60 @@
 import type { PrismaClient } from "../../generated/prisma/client.js";
-import { compareDependencies, compareFindings, noFindings, type ScanStore } from "./scan-store.js";
+import { z } from "zod";
+import { advisorySeverity } from "../matcher/severity.js";
+import { OsvRecordSchema } from "../osv/osv-client.js";
+import { pathsTo, type GraphPackage } from "./dependency-paths.js";
+import { compareDependencies, compareFindings, noFindings, osvUrl, webLinksOnly, type FindingRow, type ScanStore } from "./scan-store.js";
+
+const ReferencesSchema = z.array(z.looseObject({ type: z.string(), url: z.string() }));
+
+type GraphRow = { lockfilePath: string | null; packageName: string; version: string; requiredBy: string[] };
+
+/** The scan's packages as a graph for the dependency paths (D40); `recorded` is false for scans from before 12.2. */
+function graphOf(rows: GraphRow[]) {
+  const graph = new Map<string, GraphPackage>();
+  for (const d of rows) if (d.lockfilePath) graph.set(d.lockfilePath, { key: d.lockfilePath, name: d.packageName, version: d.version, requiredBy: d.requiredBy });
+  return { graph, recorded: rows.some((d) => d.requiredBy.length > 0) };
+}
+
+/** "Comes from": the package names on the shortest path, ending with the package; null if none (e.g. not recorded). */
+function viaOf(path: string | null, { graph }: ReturnType<typeof graphOf>): string[] | null {
+  if (!path) return null;
+  const shortest = pathsTo(path, graph, 1).paths[0];
+  return shortest ? shortest.flatMap((step) => (step.kind === "package" ? [step.name] : [])) : null;
+}
+
+const graphFields = { select: { lockfilePath: true, packageName: true, version: true, requiredBy: true } } as const;
+const findingFields = {
+  id: true,
+  scanId: true,
+  affectedRange: true,
+  fixedVersion: true,
+  dependency: { select: { packageName: true, version: true, isDirect: true, isDev: true, lockfilePath: true } },
+  vulnerability: { select: { osvId: true, severity: true, summary: true } },
+} as const;
+
+type FindingSelect = {
+  id: string;
+  affectedRange: string | null;
+  fixedVersion: string | null;
+  dependency: { packageName: string; version: string; isDirect: boolean; isDev: boolean; lockfilePath: string | null };
+  vulnerability: { osvId: string; severity: FindingRow["severity"]; summary: string | null };
+};
+
+const toRow = ({ id, affectedRange, fixedVersion, dependency, vulnerability }: FindingSelect, via: string[] | null): FindingRow => ({
+  id,
+  severity: vulnerability.severity,
+  packageName: dependency.packageName,
+  version: dependency.version,
+  isDirect: dependency.isDirect,
+  isDev: dependency.isDev,
+  path: dependency.lockfilePath,
+  osvId: vulnerability.osvId,
+  summary: vulnerability.summary,
+  affectedRange,
+  fixedVersion,
+  via,
+});
 
 /** Every query has the owner in its WHERE clause (scan → project → user). */
 export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
@@ -76,34 +131,44 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
       const scan = await prisma.scan.findFirst({
         where: { id: scanId, project: { userId } },
         select: {
-          findings: {
-            where: severities ? { vulnerability: { severity: { in: severities } } } : {},
-            select: {
-              id: true,
-              affectedRange: true,
-              fixedVersion: true,
-              dependency: { select: { packageName: true, version: true, isDirect: true, isDev: true, lockfilePath: true } },
-              vulnerability: { select: { osvId: true, severity: true, summary: true } },
-            },
-          },
+          findings: { where: severities ? { vulnerability: { severity: { in: severities } } } : {}, select: findingFields },
+          dependencies: graphFields,
         },
       });
       if (!scan) return null;
-      return scan.findings
-        .map(({ id, affectedRange, fixedVersion, dependency, vulnerability }) => ({
-          id,
-          severity: vulnerability.severity,
-          packageName: dependency.packageName,
-          version: dependency.version,
-          isDirect: dependency.isDirect,
-          isDev: dependency.isDev,
-          path: dependency.lockfilePath,
-          osvId: vulnerability.osvId,
-          summary: vulnerability.summary,
-          affectedRange,
-          fixedVersion,
-        }))
-        .sort(compareFindings);
+      const graph = graphOf(scan.dependencies);
+      return scan.findings.map((f) => toRow(f, viaOf(f.dependency.lockfilePath, graph))).sort(compareFindings);
+    },
+
+    async getFinding(findingId, userId) {
+      const finding = await prisma.scanFinding.findFirst({
+        where: { id: findingId, scan: { project: { userId } } },
+        select: {
+          ...findingFields,
+          scan: { select: { dependencies: graphFields } },
+          vulnerability: { select: { osvId: true, severity: true, summary: true, aliases: true, cvssVector: true, references: true, record: true } },
+        },
+      });
+      if (!finding) return null;
+      const graph = graphOf(finding.scan.dependencies);
+      const { paths, more } = graph.recorded && finding.dependency.lockfilePath ? pathsTo(finding.dependency.lockfilePath, graph.graph) : { paths: [], more: false };
+      // Source and score are read from the kept record, with the rules of D34; the severity itself is the saved column.
+      const record = OsvRecordSchema.safeParse(finding.vulnerability.record);
+      const severity = record.success ? advisorySeverity(record.data) : null;
+      const references = ReferencesSchema.safeParse(finding.vulnerability.references);
+      return {
+        ...toRow(finding, viaOf(finding.dependency.lockfilePath, graph)),
+        scanId: finding.scanId,
+        aliases: finding.vulnerability.aliases,
+        severitySource: severity?.source ?? "none",
+        cvssScore: severity?.cvssScore ?? null,
+        cvssVector: finding.vulnerability.cvssVector,
+        advisoryUrl: osvUrl(finding.vulnerability.osvId),
+        references: references.success ? webLinksOnly(references.data.map(({ type, url }) => ({ type, url }))) : [],
+        paths,
+        morePaths: more,
+        pathsRecorded: graph.recorded,
+      };
     },
   };
 }

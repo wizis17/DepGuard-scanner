@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { getScan, listFindings, type Finding, type ScanDetail, type Severity } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { primaryButton, secondaryButton } from '../components/button-styles'
+import { FindingPanel } from '../components/FindingPanel'
 import { FormAlert } from '../components/form'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { formatDateTime, scanStatusLabel } from '../format'
@@ -88,6 +89,26 @@ function StatusPill({ scan }: { scan: ScanDetail }) {
       className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${clean ? 'border-ok/40 text-ok' : 'border-rule text-muted'}`}
     >
       {scanStatusLabel[scan.status]}
+    </span>
+  )
+}
+
+/** "Comes from" (wireframe 6): Direct, or the shortest chain into the project (D40). */
+function ComesFrom({ finding }: { finding: Finding }) {
+  if (finding.isDirect || !finding.via || finding.via.length < 2) {
+    return (
+      <span className="rounded border border-rule px-1.5 py-0.5 text-xs text-muted">{finding.isDirect ? 'Direct' : 'Transitive'}</span>
+    )
+  }
+  const via = finding.via
+  return (
+    <span className="font-mono text-xs">
+      {via.map((name, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="text-muted"> › </span>}
+          <span className={i === via.length - 1 ? 'font-bold' : 'text-muted'}>{name}</span>
+        </Fragment>
+      ))}
     </span>
   )
 }
@@ -207,16 +228,17 @@ function Results({ scan, findings }: { scan: ScanDetail; findings: Finding[] }) 
                         <SeverityBadge severity={finding.severity} />
                       </td>
                       <td className="font-mono text-sm md:px-4 md:py-3">
-                        {finding.packageName}@{finding.version}
+                        {/* Opens the finding panel (12.2); the URL keeps ?finding= so it can be linked. */}
+                        <Link to={{ search: `?finding=${encodeURIComponent(finding.id)}` }} className="hover:underline">
+                          {finding.packageName}@{finding.version}
+                        </Link>
                       </td>
                       <td className="md:px-4 md:py-3">
                         <span className="block font-mono text-xs text-muted">{finding.osvId}</span>
                         {finding.summary && <span className="block text-sm">{finding.summary}</span>}
                       </td>
                       <td className="md:px-4 md:py-3">
-                        <span className="rounded border border-rule px-1.5 py-0.5 text-xs text-muted">
-                          {finding.isDirect ? 'Direct' : 'Transitive'}
-                        </span>
+                        <ComesFrom finding={finding} />
                       </td>
                       <td className="text-sm md:px-4 md:py-3">
                         <span className="text-muted md:hidden">Fixed in </span>
@@ -246,6 +268,9 @@ export function ScanPage() {
   const { scanId = '' } = useParams()
   const { sessionEnded } = useAuth()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
+  const [params, setParams] = useSearchParams()
+  const findingId = params.get('finding')
+  const closeFinding = useCallback(() => setParams({}), [setParams])
 
   useEffect(() => {
     let current = true
@@ -364,6 +389,9 @@ export function ScanPage() {
         </div>
       ) : (
         <Results scan={scan} findings={findings} />
+      )}
+      {findingId && isFinished(scan) && (
+        <FindingPanel findingId={findingId} projectName={scan.projectName} onClose={closeFinding} sessionEnded={sessionEnded} />
       )}
     </main>
   )

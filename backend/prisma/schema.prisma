@@ -93,6 +93,7 @@ model Dependency {
   isDev           Boolean       @default(false)
   lockfilePath    String? // e.g. "node_modules/a/node_modules/b"
   uncheckedReason String? // why OSV gave no usable answer for it (tracker 9.3); null = checked, or the scan hasn't run yet
+  requiredBy      String[]      @default([]) // lockfile keys of what loads this copy ("" = the project); for the dependency paths (tracker 12.2, D40); empty for scans before 12.2
   scan            Scan          @relation(fields: [scanId], references: [id], onDelete: Cascade)
   findings        ScanFinding[]
 

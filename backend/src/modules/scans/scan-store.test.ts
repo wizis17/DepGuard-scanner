@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareDependencies, compareFindings, type DependencyRow, type FindingRow } from "./scan-store.js";
+import { compareDependencies, compareFindings, webLinksOnly, type DependencyRow, type FindingRow } from "./scan-store.js";
 
 const row = (name: string, isDirect: boolean, path: string): DependencyRow => ({
   id: path,
@@ -73,5 +73,19 @@ describe("the order of findings (tracker 12.1, wireframe 6)", () => {
       "LOW-a-direct-GHSA-1-1.0.0",
       "UNKNOWN-a-direct-GHSA-1-1.0.0",
     ]);
+  });
+});
+
+describe("links from an advisory (tracker 12.2)", () => {
+  it("keeps only web links, so a crafted javascript: or data: link never reaches the page", () => {
+    const refs = [
+      { type: "ADVISORY", url: "https://github.com/advisories/GHSA-1" },
+      { type: "WEB", url: "HTTP://example.test/old" },
+      { type: "WEB", url: "javascript:alert(1)" },
+      { type: "WEB", url: " javascript:alert(1)" },
+      { type: "WEB", url: "data:text/html,<script>alert(1)</script>" },
+      { type: "WEB", url: "/relative/path" },
+    ];
+    expect(webLinksOnly(refs).map((r) => r.url)).toEqual(["https://github.com/advisories/GHSA-1", "HTTP://example.test/old"]);
   });
 });
