@@ -2,28 +2,35 @@
 
 Status: **proposed, 2026-12-16**, not built yet. Built in tracker step 12.5 (after 12.4, before 13.1), so the remediation and export screens are made in this style directly instead of being restyled later. Guide decision D44.
 
+**Preview:** [`style-preview.html`](style-preview.html), the results dashboard of the real sample scan (12.3) in this style; open it in a browser.
+
 This guide replaces the *visual* part of the wireframes (`docs/wireframes`, step 4.1): colours, type, shapes and components. The wireframes' page layouts, routes, contents and rules (D3 "never invent", D16, D36–D43) still hold.
 
 ## 1. Where the style comes from
 
-A dashboard shot the student supplied as the target look (a clinic "patient flow" concept). From it DepGuard takes the **style**: a warm, calm, mostly grey interface; one large rounded app frame; a left sidebar with grouped links; a strip of key numbers in one card; filter chips as rounded pills; white cards with soft shadows; small tinted status pills; and compact text. DepGuard does **not** take its name, logo, icons or its board of columns (findings don't move through stages, so the results stay a table).
+Two dashboard shots the student chose as the target look. The second leads; the first adds what a long list of findings needs.
+
+- **Main look (a property-maintenance dashboard):** large, light-weight numbers with a small context pill beside them; a page title with one summary line; a calm grey sidebar where the current page is a **black pill**; counts in small outlined round badges; cards with a header row (outlined icon tile, title, an action on the right) and a divider; generous white space and larger text.
+- **For findings (a clinic patient-flow dashboard):** filter chips as rounded pills with counts, the active one filled dark; a compact table in a card; small tinted status pills.
+
+DepGuard takes the **style** only: not the names, logos, icons, the hexagon map, the line chart or the board of columns. Charts need real data behind them (D3); the only real candidate, findings per scan over time on the history page, would be a new feature and is not part of this restyle.
 
 ## 2. Four decisions (D44)
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 1 | **Accent stays blue** (`brand`). From the reference DepGuard takes the shapes, not its green: the current page in the sidebar is a filled pill in soft blue, and the main button on a screen is **dark** (`action`), like the reference's "+ New" | In DepGuard green already means "clean scan" (`ok`); using it for navigation or buttons would blur that meaning |
+| 1 | **Accent stays blue** (`brand`) for links, focus and selection. The current page in the sidebar and the main button on a screen are **black** (`action`), as in the main reference | In DepGuard green already means "clean scan" (`ok`); black marks "you are here" and "do this" without competing with green or the severity colours |
 | 2 | **Severity colours stay reserved for severity** (Critical, High, Medium, Low, Unknown), never for buttons, links, navigation or decoration. `danger` stays for form errors only | A glance at a page must never mislead about risk (guide §11, D3) |
 | 3 | **Every text colour passes WCAG AA (4.5 : 1)**, in both themes, including the soft grey labels the reference uses; checked by numbers (§4) | The reference's lightest greys are too faint to read; the calm look stays, the faintness doesn't |
 | 4 | **Dark mode stays**, with a dark value for every colour, checked the same way | It exists today (step 4.1) and users who choose it keep it |
 
-And one rule from the student: **the landing page and the results dashboard stay clean.** They keep exactly their current sections and content (12.1, 12.3); the new style changes how they look, never adds widgets, charts or extra numbers.
+And one rule from the student: **the landing page and the results dashboard stay clean.** They keep exactly their current sections and content (12.1, 12.3); the new style changes how they look, never adds widgets, charts or extra numbers. A summary line or a context pill may only restate numbers the page already has (e.g. "1 critical and 9 high findings need attention").
 
 ## 3. Principles
 
 1. **Calm by default, colour with meaning.** Grey and white carry the layout; colour appears only for severity, status, the accent (links, focus, current page) and the main action.
 2. **Words before colour.** Every pill, tile and badge has a written label; colour never carries meaning alone.
-3. **Compact but readable.** 14 px body text, 13 px for secondary lines, never below 12 px.
+3. **Generous, with dense lists.** Large titles and numbers and plenty of space around them; tables and chips stay compact. Never below 12 px.
 4. **One frame, cards inside.** The signed-in app sits in one rounded frame; content is grouped into white cards.
 5. **No new information without a step.** Restyling never adds data to a page (see the "clean" rule above).
 
@@ -77,27 +84,56 @@ Contrast, dark: lowest 5.9 (brand on brand-soft); muted on surface 6.6; every se
 | Thing | Value |
 | --- | --- |
 | Fonts | Hanken Grotesk (text) and Martian Mono (package names, versions, advisory ids), as now |
-| Page title | 22 px, weight 650 |
-| Section title | 15 px, weight 600 |
-| Body / secondary / label | 14 px / 13 px / 12 px (never smaller) |
-| Key numbers (tiles) | 24 px, weight 700, tabular figures |
-| Spacing | 4 px steps; card padding 16–20 px; gap between cards 16 px |
-| Radius | App frame 20 px · cards 16 px · inputs and buttons 10 px · chips and pills fully round |
+| Page title | 40 px, weight 500, letter spacing -0.02 em |
+| Summary line under the title | 16 px, `muted`, the key part in `ink` |
+| Key numbers | 48 px, weight 400, tabular figures; in a card 34 px |
+| Card title | 18 px, weight 500 |
+| Body / table / secondary / label | 15 px / 14 px / 13 px / 12 px (never smaller) |
+| Spacing | 4 px steps; page padding 32 px; card padding 20 px; 26 px between blocks |
+| Radius | App frame 20 px · cards 16 px · icon tiles and buttons 10 px · chips, pills, sidebar items fully round |
 | Shadow | Cards: `0 1px 2px rgb(28 27 25 / 4%), 0 1px 1px rgb(28 27 25 / 3%)` · panel: `0 12px 32px rgb(28 27 25 / 12%)` · none in dark mode (borders instead) |
 | Focus | 2 px `brand` outline, 2 px offset, on everything that can be focused |
 | Motion | 150 ms for hover and pressed states; none if the user prefers reduced motion |
 
-## 6. Layout
+## 6. Structure: who sees what
+
+The restyle keeps DepGuard's page structure exactly as built (guards in `frontend/src/auth/guards.tsx`, routes in `App.tsx`). Style may change how a page looks, never who can open it or where a link goes.
+
+| Visitor | Can open | Look |
+| --- | --- | --- |
+| No account, or signed out | Landing `/`, sample report `/sample`, sign in `/sign-in`, sign up `/sign-up` | Public header (logo, How it works, Sample report, GitHub, Sign in); no sidebar |
+| Signed in | Projects `/projects`, a project `/projects/:id`, its history `/projects/:id/history`, a scan's results `/scans/:id` (finding panel `?finding=`) | App frame with sidebar |
+| Signed in, on a public page | The landing page and sample stay open; the header offers "Your projects" instead of "Sign in" | Public header |
+
+```mermaid
+flowchart LR
+  L["Landing /"] --> S["Sample report /sample"]
+  L --> SI["Sign in / sign up"]
+  S --> SI
+  SI --> P["Projects"]
+  P --> PR["Project: upload, recent scans"]
+  PR --> R["Results dashboard /scans/:id"]
+  PR --> H["Scan history"]
+  H --> R
+  R --> F["Finding panel ?finding="]
+```
+
+- A signed-out visitor who opens a signed-in page (e.g. a shared results link) is sent to sign in and brought back to that page afterwards.
+- A signed-in user who opens sign in or sign up goes to their projects (or the page they came for).
+- The public pages never show a user's data; the sample uses only the stored sample scan (D43).
+
+## 7. Layout
 
 **Signed-in pages** (projects, project, history, results): `canvas` behind one rounded `paper` frame with 16 px margin (none on phones).
 
-- **Sidebar** (240 px, `paper`): logo and "DepGuard"; groups with small `muted` headings: *Workspace* (Projects), *This project* when inside one (Overview, Scan history), *Explore* (Sample report); at the bottom Help (GitHub) and the user (initials, name, Sign out). Current page: `brand-soft` pill, `brand` text. Counts (e.g. projects) as small `sunken` badges.
-- **Top bar** (inside the frame): page title and breadcrumb on the left; search later if needed; the page's main action as a dark button (e.g. "+ New scan", "+ New project"); nothing else.
+- **Sidebar** (248 px, `paper`): a black logo tile and "DepGuard / Dependency scanner"; groups with small `muted` headings: *Workspace* (Projects), the project's name when inside one (Overview, Latest scan, Scan history), *Explore* (Sample report, GitHub); at the bottom the user card (initials, Sign out). Current page: **black pill** (`action`) with white text and icon. Counts (projects, findings) in small outlined round badges.
+- **Top row** (inside the frame): breadcrumb on the left; on the right a rounded search field where the page has one (results: "Search package or advisory") and the page's main action as a black button ("+ New scan", "+ New project").
+- **Page header**: the title (40 px) and one summary line made from the page's own numbers.
 - **Below 1024 px** the sidebar becomes a menu button in the top bar; below 640 px the frame has no margin or radius.
 
 **Public pages** (`/`, `/sample`, sign-in, sign-up): no sidebar, no frame. The current simple header stays (logo, How it works, Sample report, GitHub, Sign in / Your projects), in the new colours and shapes.
 
-## 7. Components
+## 8. Components
 
 | Component | Look |
 | --- | --- |
@@ -106,7 +142,9 @@ Contrast, dark: lowest 5.9 (brand on brand-soft); muted on surface 6.6; every se
 | Danger button | `danger`, only to confirm something that can't be undone |
 | Link | `brand`, underline on hover |
 | Card | `surface`, 16 px radius, card shadow, 16–20 px padding |
-| **Stats strip** (key numbers) | One card divided into cells by thin `rule` lines. Each cell: a small `sunken` icon tile, a `muted` label, the number. Severity cells show the number in its severity colour with the label written out; "Packages scanned" adds "N direct, M transitive". This replaces the separate tiles of 12.1; same numbers, nothing added |
+| **Key numbers** | A row without a card: `muted` label, then the number (48 px) with a small context pill beside it ("● 1 critical" in its severity tint, "4 direct · 50 transitive" neutral). Results: Findings, Packages scanned, Have a fix; all already on the page |
+| **Card header** | Outlined 38 px icon tile, title (18 px), on the right a short `muted` note and/or a round outlined action button (↗); a `rule` line under it |
+| **Severity card** | Five cells (Critical … Unknown): label, then the count (34 px) in its severity colour; under them one thin bar split by the same counts. This replaces the separate tiles of 12.1; same numbers |
 | **Filter chips** | Fully round pills. Inactive: `sunken` background, `ink` text. Active: `action` background, `action-ink` text. The count sits in a small round badge inside the chip. Same filters as now (All, Critical and High, Direct only, Has a fix) |
 | Search box | `surface`, 1 px `rule`, 10 px radius, leading search icon |
 | Severity pill | `sev-*-soft` background, `sev-*` text and dot, label written out ("High") |
@@ -116,19 +154,19 @@ Contrast, dark: lowest 5.9 (brand on brand-soft); muted on surface 6.6; every se
 | Side panel (finding detail) | `surface`, left radius 20 px, panel shadow, 32 rem wide; full screen on phones (as now) |
 | Empty state | A short sentence in a card; no illustrations |
 
-## 8. Page by page
+## 9. Page by page
 
 | Page | What changes | What stays |
 | --- | --- | --- |
-| Landing `/` (clean) | Colours, type, rounded cards for the lockfile excerpt and honesty notes, stats strip for the sample's numbers, dark "Get started" | Every section, its text and its order (12.3); no sidebar |
+| Landing `/` (clean) | Colours, larger type, rounded cards for the lockfile excerpt and honesty notes, the severity card for the sample's numbers, black "Get started" | Every section, its text and its order (12.3); no sidebar |
 | Sample `/sample` | Same as the results page | Real stored scan, note, panel (D43) |
 | Sign in / sign up | Centred card on `canvas` | Fields, messages (D16) |
-| Projects | Sidebar and frame; projects as cards | Contents |
+| Projects | Sidebar and frame; a greeting title ("Good afternoon") with the number of projects; projects as cards | Contents |
 | Project | Upload card; recent scans in a card with pills | Upload rules, refresh (D36) |
 | History | Table in a card; New / Resolved / Not checked as three cards | Compare rules (D37) |
-| Results dashboard `/scans/:id` (clean) | Stats strip, filter chips, table card, panel | Exactly the same numbers, filters, columns, totals and notes as 12.1–12.2; no charts or extra numbers |
+| Results dashboard `/scans/:id` (clean) | Title and summary line, key numbers row, severity card, findings card with chips and table, panel (see the preview) | Exactly the same numbers, filters, columns, totals and notes as 12.1–12.2; no charts or extra numbers |
 
-## 9. Accessibility checks for 12.5
+## 10. Accessibility checks for 12.5
 
 - Contrast: the values in §4, rechecked by a small test that reads `index.css` and fails under 4.5 : 1.
 - Colour never alone: every severity and status has its word.
@@ -136,7 +174,7 @@ Contrast, dark: lowest 5.9 (brand on brand-soft); muted on surface 6.6; every se
 - Each page checked at 1280 px and 390 px, light and dark, with no horizontal scroll.
 - Text still fits at 200 % zoom.
 
-## 10. How 12.5 will be done
+## 11. How 12.5 will be done
 
 1. Tokens in `index.css` (light and dark) and the contrast test.
 2. Shared styles: buttons, chips, pills, cards (`button-styles.ts` and small components).
