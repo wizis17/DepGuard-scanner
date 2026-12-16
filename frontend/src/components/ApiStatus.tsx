@@ -1,3 +1,4 @@
+import { card } from './button-styles'
 import { useEffect, useState } from 'react'
 import { checkHealth, type HealthResult, type ServiceState } from '../api/health'
 
@@ -72,7 +73,7 @@ export function ApiStatus() {
   }
 
   return (
-    <section aria-labelledby="status-title" className="overflow-hidden rounded-xl border border-rule bg-surface">
+    <section aria-labelledby="status-title" className={`${card} overflow-hidden`}>
       <header className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
         <h2 id="status-title" className="font-bold">
           System status

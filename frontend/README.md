@@ -48,11 +48,11 @@ The session is an `httpOnly` cookie set by the backend, so the page can't read i
 | `src/api/` | Calls to the backend API (one file per resource) |
 | `src/auth/` | Who is signed in (`AuthProvider`, `useAuth`) and the route guards |
 | `src/pages/` | One component per page |
-| `src/components/` | Shared UI: header, form fields, status panel, upload, severity badge |
-| `src/index.css` | Design tokens from `docs/wireframes`: colours (light and dark), severity scale, fonts |
+| `src/components/` | Shared UI: signed-in frame with sidebar (`AppLayout`), public header, form fields, upload, results dashboard parts, finding panel, severity badge; shared looks (buttons, cards, chips, pills, page title) in `button-styles.ts` |
+| `src/index.css` | Design tokens from `docs/design/style-guide.md` (style v2, D44): colours (light and dark), severity scale, fonts. `src/theme-contrast.test.ts` fails if any text colour drops below WCAG AA (4.5 : 1) or the two dark-mode blocks differ |
 | `src/test/setup.ts` | Test setup (jest-dom matchers, cleanup) |
 | `src/test/fake-server.ts` | In-memory stand-in for the backend API (auth, projects, uploads, history), used by the page tests |
 
 Page tests (`src/App.test.tsx`, `src/pages/*.test.tsx`) render the whole app at a URL with a fake server, then use it as a person would: type, click, read the result. They run in UTC so dates read the same on every machine.
 
-Severity colours (`sev-critical` … `sev-unknown`) are only for showing a finding's severity, never for buttons or links. Form errors use the separate `danger` colour.
+Severity colours (`sev-critical` … `sev-unknown`) are only for showing a finding's severity, never for buttons or links. Form errors use the separate `danger` colour. Blue (`brand`) is for links and focus only; the main button on a screen is the dark `action` colour. Blue (`brand`) is for links and focus only; the main button on a screen is the dark `action` colour. Blue (`brand`) is for links and focus only; the main button on a screen is the dark `action` colour. Blue (`brand`) is for links and focus only; the main button on a screen is the dark `action` colour.

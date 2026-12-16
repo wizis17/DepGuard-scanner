@@ -36,7 +36,7 @@ export function TextField({ label, name, type = 'text', autoComplete, value, onC
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="h-11 rounded-lg border border-rule bg-surface px-3.5 text-ink outline-offset-0 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger-soft"
+        className="h-11 rounded-[10px] border border-rule bg-surface px-3.5 text-ink outline-offset-0 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger-soft"
       />
       {error && (
         <p id={`${id}-error`} className="text-sm text-danger">
@@ -79,7 +79,7 @@ export function TextAreaField({ label, name, value, onChange, error, rows = 3, r
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="resize-y rounded-lg border border-rule bg-surface px-3.5 py-2.5 text-ink outline-offset-0 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger-soft"
+        className="resize-y rounded-[10px] border border-rule bg-surface px-3.5 py-2.5 text-ink outline-offset-0 aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger-soft"
       />
       {error && (
         <p id={`${id}-error`} className="text-sm text-danger">
@@ -93,7 +93,7 @@ export function TextAreaField({ label, name, value, onChange, error, rows = 3, r
 /** A problem with the whole form (not one field). Announced by screen readers. */
 export function FormAlert({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div role="alert" className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm">
+    <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm">
       <p className="font-semibold">{title}</p>
       {children && <p className="mt-0.5">{children}</p>}
     </div>
@@ -105,7 +105,7 @@ export function SubmitButton({ busy, children, busyLabel }: { busy: boolean; chi
     <button
       type="submit"
       disabled={busy}
-      className="h-11 rounded-lg bg-brand font-bold text-brand-ink transition-opacity disabled:opacity-60"
+      className="h-11 rounded-[10px] bg-action font-semibold text-action-ink transition-opacity hover:opacity-90 disabled:opacity-60"
     >
       {busy ? busyLabel : children}
     </button>

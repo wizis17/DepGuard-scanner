@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { createProject, listProjects, type ApiFailure, type Project, type ProjectInput } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { ApiStatus } from '../components/ApiStatus'
-import { primaryButton, secondaryButton } from '../components/button-styles'
+import { card, iconTile, pageSummary, pageTitle, primaryButton, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { formatDateTime } from '../format'
@@ -12,7 +12,7 @@ type Load = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; pr
 
 /** /projects: "Create your first project" when empty (wireframe 03), otherwise the list. */
 export function ProjectsPage() {
-  const { sessionEnded } = useAuth()
+  const { state, sessionEnded } = useAuth()
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [creating, setCreating] = useState(false)
@@ -57,7 +57,7 @@ export function ProjectsPage() {
   if (load.status === 'failed') {
     return (
       <main className="mx-auto grid max-w-2xl gap-5 px-4 py-10 sm:px-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Projects</h1>
+        <h1 className={pageTitle}>Projects</h1>
         <FormAlert title="Can't load your projects.">The status below shows which part isn't answering.</FormAlert>
         <div>
           <button
@@ -84,27 +84,38 @@ export function ProjectsPage() {
             <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
           </svg>
         </div>
-        <h1 className="mt-6 text-2xl font-extrabold tracking-tight">Create your first project</h1>
+        <h1 className="mt-6 text-3xl font-medium tracking-tight">Create your first project</h1>
         <p className="mt-2 mb-6 text-muted">A project holds the scans of one app, so you can see what changed between scans.</p>
         <ProjectForm submitLabel="Create project" busyLabel="Creating…" onSubmit={create} />
       </main>
     )
   }
 
+  const latest = load.projects.map((p) => p.lastScanAt).filter((d): d is string => d !== null).sort().at(-1)
+  const count = load.projects.length
+  const firstName = state.status === 'signed-in' ? state.user.name.split(' ')[0] : ''
+
   return (
-    <main className="mx-auto grid max-w-2xl gap-6 px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold tracking-tight">Projects</h1>
+    <main className="mx-auto grid max-w-6xl gap-7 px-4 py-7 sm:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[15px] text-muted">{firstName ? `${greeting()}, ${firstName}` : greeting()}</p>
+          <h1 className={pageTitle}>Projects</h1>
+          <p className={pageSummary}>
+            {`${count} ${count === 1 ? 'project' : 'projects'}`}
+            {latest && ` · last scan ${formatDateTime(latest)}`}
+          </p>
+        </div>
         {!creating && (
           <button type="button" className={primaryButton} onClick={() => setCreating(true)}>
-            New project
+            <span aria-hidden="true">+</span> New project
           </button>
         )}
       </div>
 
       {creating && (
-        <section aria-labelledby="new-project-title" className="rounded-xl border border-rule bg-surface p-5 sm:p-6">
-          <h2 id="new-project-title" className="mb-4 text-lg font-bold">
+        <section aria-labelledby="new-project-title" className={`${card} max-w-2xl p-5 sm:p-6`}>
+          <h2 id="new-project-title" className="mb-4 text-lg font-medium">
             New project
           </h2>
           <ProjectForm submitLabel="Create project" busyLabel="Creating…" onSubmit={create}>
@@ -115,23 +126,32 @@ export function ProjectsPage() {
         </section>
       )}
 
-      <ul aria-label="Your projects" className="overflow-hidden rounded-xl border border-rule bg-surface">
+      <ul aria-label="Your projects" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {load.projects.map((project) => (
-          <li key={project.id} className="border-b border-rule last:border-b-0">
-            <div className="grid gap-1 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-6">
-              <div className="min-w-0">
-                <Link to={`/projects/${project.id}`} className="font-bold break-words hover:text-brand hover:underline">
-                  {project.name}
-                </Link>
-                {project.description && <p className="mt-0.5 truncate text-sm text-muted">{project.description}</p>}
-              </div>
-              <p className="text-sm text-muted">
-                {project.lastScanAt ? `Last scan ${formatDateTime(project.lastScanAt)}` : 'Not scanned yet'}
-              </p>
+          <li key={project.id} className={`${card} grid content-start gap-4 p-5`}>
+            <div className="flex items-center gap-3">
+              <span className={iconTile} aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+                  <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
+                </svg>
+              </span>
+              <Link to={`/projects/${project.id}`} className="min-w-0 text-lg font-medium break-words hover:underline">
+                {project.name}
+              </Link>
             </div>
+            {project.description && <p className="-mt-1 line-clamp-2 text-sm text-muted">{project.description}</p>}
+            <p className="border-t border-rule pt-3 text-[13px] text-muted">
+              {project.lastScanAt ? `Last scan ${formatDateTime(project.lastScanAt)}` : 'Not scanned yet'}
+            </p>
           </li>
         ))}
       </ul>
     </main>
   )
+}
+
+/** "Good morning" … by the viewer's clock (style guide §9). */
+function greeting(now = new Date()) {
+  const hour = now.getHours()
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 }

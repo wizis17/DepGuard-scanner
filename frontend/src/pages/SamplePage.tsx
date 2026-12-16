@@ -4,6 +4,8 @@ import { useAuth } from '../auth/auth-context'
 import { FindingPanel } from '../components/FindingPanel'
 import { ScanResults } from '../components/ScanResults'
 import { formatDateTime } from '../format'
+import { pageSummary, pageTitle, pill } from '../components/button-styles'
+import { attentionLine } from '../scan-summary'
 import { sampleFinding, sampleReport } from '../sample/sample-report'
 import { linkClass } from './AuthCard'
 
@@ -23,10 +25,10 @@ export function SamplePage() {
   const start = state.status === 'signed-in' ? '/projects' : '/sign-up'
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6">
-      <div role="note" aria-label="Sample report" className="grid gap-1 rounded-xl border border-rule bg-brand-soft px-5 py-4">
-        <p className="font-bold">Sample report</p>
-        <p className="text-sm">
+    <main className="mx-auto grid max-w-6xl gap-6 px-4 py-7 sm:px-8">
+      <div role="note" aria-label="Sample report" className="grid gap-1 rounded-2xl bg-sunken px-5 py-4">
+        <p className="font-semibold">Sample report</p>
+        <p className="text-sm text-muted">
           This is a demo project made for this sample, not anyone's data: a small Express API's lockfile, scanned by DepGuard on{' '}
           {day.format(new Date(scan.createdAt))} with real advisory data from OSV. Newer advisories may exist since then.{' '}
           <Link to={start} className={linkClass}>
@@ -35,12 +37,14 @@ export function SamplePage() {
         </p>
       </div>
 
-      <div className="grid gap-2">
-        <h1 className="text-3xl font-extrabold tracking-tight">{scan.projectName}</h1>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          <span className="rounded-full border border-rule px-2.5 py-0.5 text-sm font-semibold">Completed</span>
-          <span>{formatDateTime(scan.createdAt)}</span>
-          <span>Advisory data from OSV, fetched at scan time</span>
+      <div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className={pageTitle}>{scan.projectName}</h1>
+          <span className={pill}>Completed</span>
+        </div>
+        <p className={pageSummary}>
+          {formatDateTime(scan.createdAt)} · Advisory data from OSV, fetched at scan time ·{' '}
+          <span className="font-medium text-ink">{attentionLine(scan)}</span>
         </p>
       </div>
 

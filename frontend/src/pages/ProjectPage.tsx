@@ -9,11 +9,12 @@ import {
   type ProjectInput,
 } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
-import { dangerButton, secondaryButton } from '../components/button-styles'
+import { card, dangerButton, pageTitle, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { ScanUpload } from '../components/ScanUpload'
 import { findingSummary, formatDateTime, scanStatusLabel } from '../format'
+import { useCurrentProject } from '../components/current-project'
 import { linkClass } from './AuthCard'
 
 type Load =
@@ -33,6 +34,8 @@ export function ProjectPage() {
   const { sessionEnded } = useAuth()
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
+  // The sidebar shows this project's pages (style guide §7).
+  useCurrentProject(load.status === 'ready' ? { id: load.project.id, name: load.project.name } : null)
   const [mode, setMode] = useState<Mode>('view')
   const [deleting, setDeleting] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
@@ -88,7 +91,7 @@ export function ProjectPage() {
   if (load.status === 'not-found') {
     return (
       <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-extrabold tracking-tight">Project not found</h1>
+        <h1 className="text-3xl font-medium tracking-tight">Project not found</h1>
         <p className="text-muted">It may have been deleted, or the link is wrong.</p>
         <Link to="/projects" className={linkClass}>
           Back to projects
@@ -142,7 +145,7 @@ export function ProjectPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-3xl gap-8 px-4 py-8 sm:px-6">
+    <main className="mx-auto grid max-w-3xl gap-8 px-4 py-7 sm:px-8">
       <div className="grid gap-4">
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
           <Link to="/projects" className="hover:text-ink hover:underline">
@@ -155,8 +158,8 @@ export function ProjectPage() {
         </nav>
 
         {mode === 'edit' ? (
-          <section aria-labelledby="edit-title" className="rounded-xl border border-rule bg-surface p-5 sm:p-6">
-            <h1 id="edit-title" className="mb-4 text-lg font-bold">
+          <section aria-labelledby="edit-title" className={`${card} p-5 sm:p-6`}>
+            <h1 id="edit-title" className="mb-4 text-lg font-medium">
               Edit project
             </h1>
             <ProjectForm
@@ -173,7 +176,7 @@ export function ProjectPage() {
         ) : (
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-3xl font-extrabold tracking-tight break-words">{project.name}</h1>
+              <h1 className={`${pageTitle} break-words`}>{project.name}</h1>
               <p className={`mt-1 ${project.description ? 'text-muted' : 'text-muted italic'}`}>
                 {project.description ?? 'No description'}
               </p>
@@ -195,7 +198,7 @@ export function ProjectPage() {
           <div
             role="group"
             aria-labelledby="delete-title"
-            className="grid gap-3 rounded-xl border border-danger/40 bg-danger-soft p-5"
+            className="grid gap-3 rounded-2xl border border-danger/40 bg-danger-soft p-5"
           >
             <h2 id="delete-title" className="font-bold">
               Delete {project.name}?
@@ -223,7 +226,7 @@ export function ProjectPage() {
         onProjectGone={() => setLoad({ status: 'not-found' })}
       />
 
-      <section aria-labelledby="scans-title" className="overflow-hidden rounded-xl border border-rule bg-surface">
+      <section aria-labelledby="scans-title" className={`${card} overflow-hidden`}>
         <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
           <h2 id="scans-title" className="font-bold">
             Recent scans
@@ -255,8 +258,8 @@ export function ProjectPage() {
                     )}
                     {/* Green only for a completed scan that found nothing: findings are never an all-clear. */}
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${
-                        scan.status === 'COMPLETED' && scan.findingCount === 0 ? 'border-ok/40 text-ok' : 'border-rule text-muted'
+                      className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
+                        scan.status === 'COMPLETED' && scan.findingCount === 0 ? 'bg-ok-soft text-ok' : 'bg-sunken text-muted'
                       }`}
                     >
                       {scanStatusLabel[scan.status]}

@@ -1,8 +1,8 @@
 import { Link, Navigate } from 'react-router'
 import type { Finding } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
-import { primaryButton, secondaryButton } from '../components/button-styles'
-import { FindingsTable, SeverityTiles } from '../components/ScanResults'
+import { card, primaryButton, secondaryButton } from '../components/button-styles'
+import { FindingsTable, KeyNumbers, SeverityCard } from '../components/ScanResults'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { sampleReport } from '../sample/sample-report'
 
@@ -32,26 +32,26 @@ const FEATURES = [
 
 function Excerpt() {
   return (
-    <figure aria-label="package-lock.json" className="overflow-hidden rounded-xl border border-rule bg-surface text-sm">
-      <figcaption className="flex justify-between border-b border-rule px-4 py-2 font-mono text-xs text-muted">
+    <figure aria-label="package-lock.json" className={`${card} overflow-hidden text-sm`}>
+      <figcaption className="flex justify-between border-b border-rule px-5 py-3 font-mono text-xs text-muted">
         <span>package-lock.json</span>
         <span>{`${EXCERPT.length} of ${scan.findingCount} findings`}</span>
       </figcaption>
       {EXCERPT.map(({ finding, resolved, extra }) => (
         <div key={finding.id} className="grid border-b border-rule last:border-b-0 sm:grid-cols-[1fr_14rem]">
-          <pre className="overflow-x-auto px-4 py-3 font-mono text-xs leading-6">
+          <pre className="overflow-x-auto bg-sunken/50 px-5 py-4 font-mono text-xs leading-6">
             {`"node_modules/${finding.packageName}": {\n`}
             <mark className="bg-transparent text-ink">
-              <span className="border-l-2 border-sev-high pl-1 font-bold">{`  "version": "${finding.version}",`}</span>
+              <span className="border-l-2 border-sev-high pl-1 font-semibold">{`  "version": "${finding.version}",`}</span>
             </mark>
             {`\n  "resolved": "${resolved}",\n  ${extra}\n},`}
           </pre>
-          <div className="grid content-start gap-1 border-t border-rule px-4 py-3 sm:border-t-0 sm:border-l">
+          <div className="grid content-start gap-1.5 border-t border-rule px-5 py-4 sm:border-t-0 sm:border-l">
             <span>
               <SeverityBadge severity={finding.severity} />
             </span>
             <span className="font-mono text-xs">{finding.osvId}</span>
-            <span className="text-xs">{finding.summary}</span>
+            <span className="text-[13px]">{finding.summary}</span>
             {!finding.isDirect && finding.via && finding.via.length > 1 && (
               <span className="text-xs text-muted">via {finding.via.slice(0, -1).join(' › ')}</span>
             )}
@@ -64,9 +64,8 @@ function Excerpt() {
 }
 
 /**
- * / — the public landing page (tracker 12.3, wireframe 1), for visitors. A signed-in user goes
- * straight to their projects (style guide §6): the landing page explains DepGuard to newcomers,
- * returning users come for their work. All its data is the stored demo scan.
+ * / — the public landing page (tracker 12.3, wireframe 1, style v2), for visitors. A signed-in user
+ * goes straight to their projects (D45). All its data is the stored demo scan (D43).
  */
 export function LandingPage() {
   const { state } = useAuth()
@@ -79,22 +78,21 @@ export function LandingPage() {
     )
   }
   if (state.status === 'signed-in') return <Navigate to="/projects" replace />
-  const start = '/sign-up'
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-16 px-4 py-12 sm:px-6">
-      <section className="grid items-center gap-8 lg:grid-cols-2">
-        <div className="grid gap-5">
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Find known vulnerabilities in your npm dependencies</h1>
+    <main className="mx-auto grid max-w-6xl gap-20 px-4 py-14 sm:px-6">
+      <section className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="grid gap-6">
+          <h1 className="text-[40px] leading-[1.05] font-medium tracking-tight sm:text-[54px]">Find known vulnerabilities in your npm dependencies</h1>
           <p className="text-lg text-muted">
             Upload your <code className="font-mono text-ink">package-lock.json</code>. DepGuard lists every direct and transitive package,
             checks each exact version against the OSV database and shows which version fixes each problem.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link to={start} className={primaryButton}>
+            <Link to="/sign-up" className={primaryButton}>
               Get started
             </Link>
-            <Link to="/sample" className={secondaryButton}>
+            <Link to="/sample" className={`${secondaryButton} h-11`}>
               See a sample report
             </Link>
           </div>
@@ -102,62 +100,67 @@ export function LandingPage() {
         <Excerpt />
       </section>
 
-      <section id="how-it-works" aria-labelledby="how-title" className="grid scroll-mt-6 gap-6">
-        <h2 id="how-title" className="text-2xl font-bold">
+      <section id="how-it-works" aria-labelledby="how-title" className="grid scroll-mt-6 gap-8">
+        <h2 id="how-title" className="text-3xl font-medium tracking-tight">
           How it works
         </h2>
-        <ol className="grid gap-6 sm:grid-cols-3">
+        <ol className="grid gap-5 sm:grid-cols-3">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="grid content-start gap-2">
-              <span aria-hidden="true" className="grid size-8 place-items-center rounded-full border border-brand font-semibold text-brand">
+            <li key={step.title} className={`${card} grid content-start gap-2 p-6`}>
+              <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-action text-sm font-semibold text-action-ink">
                 {i + 1}
               </span>
-              <h3 className="font-bold">{step.title}</h3>
+              <h3 className="mt-2 text-lg font-medium">{step.title}</h3>
               <p className="text-sm text-muted">{step.text}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="example-title" className="grid gap-4">
+      <section aria-labelledby="example-title" className="grid gap-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="example-title" className="text-2xl font-bold">
-            What a scan looks like
-          </h2>
+          <div>
+            <h2 id="example-title" className="text-3xl font-medium tracking-tight">
+              What a scan looks like
+            </h2>
+            <p className="mt-2 text-muted">A demo project (a small Express API, {scan.packages.total} packages) scanned by DepGuard.</p>
+          </div>
           <Link to="/sample" className="text-sm font-semibold text-brand hover:underline">
             See the full sample report
           </Link>
         </div>
-        <p className="text-sm text-muted">A demo project (a small Express API, {scan.packages.total} packages) scanned by DepGuard.</p>
-        <SeverityTiles scan={scan} />
-        <FindingsTable
-          findings={findings.slice(0, 3)}
-          linkTo={(finding) => ({ pathname: '/sample', search: `?finding=${encodeURIComponent(finding.id)}` })}
-        />
+        <KeyNumbers scan={scan} />
+        <SeverityCard scan={scan} />
+        <div className={`${card} overflow-hidden`}>
+          <FindingsTable
+            findings={findings.slice(0, 3)}
+            linkTo={(finding) => ({ pathname: '/sample', search: `?finding=${encodeURIComponent(finding.id)}` })}
+          />
+        </div>
       </section>
 
-      <section aria-labelledby="features-title" className="grid gap-6">
-        <h2 id="features-title" className="text-2xl font-bold">
+      <section aria-labelledby="features-title" className="grid gap-8">
+        <h2 id="features-title" className="text-3xl font-medium tracking-tight">
           What you get
         </h2>
-        <ul className="grid gap-6 sm:grid-cols-2">
+        <ul className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
           {FEATURES.map((feature) => (
-            <li key={feature.title} className="grid gap-1 border-t border-rule pt-4">
-              <h3 className="font-bold">{feature.title}</h3>
-              <p className="text-sm text-muted">{feature.text}</p>
+            <li key={feature.title} className="grid gap-1.5 border-t border-rule pt-5">
+              <h3 className="text-lg font-medium">{feature.title}</h3>
+              <p className="text-[15px] text-muted">{feature.text}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-label="What DepGuard does and does not do" className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2 rounded-xl border border-rule bg-surface p-5">
-          <h2 className="font-bold">Files are parsed, never executed</h2>
-          <p className="text-sm text-muted">Your lockfile is read as JSON. DepGuard never installs packages or runs scripts from your project.</p>
+      <section aria-label="What DepGuard does and does not do" className="grid gap-5 sm:grid-cols-2">
+        <div className={`${card} grid gap-2 p-6`}>
+          <h2 className="text-lg font-medium">Files are parsed, never executed</h2>
+          <p className="text-[15px] text-muted">Your lockfile is read as JSON. DepGuard never installs packages or runs scripts from your project.</p>
         </div>
-        <div className="grid gap-2 rounded-xl border border-rule bg-surface p-5">
-          <h2 className="font-bold">Detects known advisories only</h2>
-          <p className="text-sm text-muted">
+        <div className={`${card} grid gap-2 p-6`}>
+          <h2 className="text-lg font-medium">Detects known advisories only</h2>
+          <p className="text-[15px] text-muted">
             Results come from published OSV advisories. A clean scan means no known issue, not that the code is safe.
           </p>
         </div>

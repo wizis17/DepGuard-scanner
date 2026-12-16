@@ -65,7 +65,7 @@ function Details({ finding, projectName }: { finding: FindingDetail; projectName
         <span>
           <SeverityBadge severity={finding.severity} />
         </span>
-        <h2 id={titleId} className="text-xl font-bold">
+        <h2 id={titleId} className="text-2xl leading-tight font-medium tracking-tight">
           {finding.summary ?? finding.osvId}
         </h2>
       </div>
@@ -75,7 +75,7 @@ function Details({ finding, projectName }: { finding: FindingDetail; projectName
           <span className="font-mono">
             {finding.packageName}@{finding.version}
           </span>{' '}
-          <span className="rounded border border-rule px-1.5 py-0.5 text-xs text-muted">
+          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs text-muted">
             {finding.isDirect ? 'Direct dependency' : 'Transitive'}
             {finding.isDev ? ', dev only' : ''}
           </span>
@@ -108,7 +108,7 @@ function Details({ finding, projectName }: { finding: FindingDetail; projectName
       </dl>
 
       <section aria-labelledby="paths-title" className="grid gap-2">
-        <h3 id="paths-title" className="font-bold">
+        <h3 id="paths-title" className="font-semibold">
           {finding.pathsRecorded
             ? `How it gets into your project (${count} ${count === 1 ? 'path' : 'paths'}${finding.morePaths ? ', and more' : ''})`
             : 'How it gets into your project'}
@@ -135,7 +135,7 @@ function Details({ finding, projectName }: { finding: FindingDetail; projectName
 
       {finding.references.length > 0 && (
         <section aria-labelledby="references-title" className="grid gap-2">
-          <h3 id="references-title" className="font-bold">
+          <h3 id="references-title" className="font-semibold">
             More about this advisory
           </h3>
           <ul className="grid gap-1 text-sm">
@@ -200,7 +200,7 @@ export function FindingPanel({
       role="dialog"
       aria-labelledby={load.status === 'ready' ? 'finding-title' : undefined}
       aria-label={load.status === 'ready' ? undefined : 'Finding'}
-      className="fixed inset-0 z-20 grid content-start gap-5 overflow-y-auto bg-surface px-5 py-5 shadow-xl md:inset-y-0 md:left-auto md:right-0 md:w-[32rem] md:border-l md:border-rule"
+      className="fixed inset-0 z-20 grid content-start gap-5 overflow-y-auto bg-surface px-6 py-5 md:inset-y-0 md:left-auto md:right-0 md:w-[32rem] md:rounded-l-[20px] md:border-l md:border-rule md:shadow-[0_12px_32px_rgb(28_27_25/12%)] dark:shadow-none"
     >
       <div className="flex justify-end">
         <button ref={closeButton} type="button" className={secondaryButton} onClick={onClose}>

@@ -1,6 +1,6 @@
 # DepGuard style guide, version 2
 
-Status: **proposed, 2026-12-16**, not built yet. Built in tracker step 12.5 (after 12.4, before 13.1), so the remediation and export screens are made in this style directly instead of being restyled later. Guide decision D44.
+Status: **built, 2026-12-16** in tracker step 12.5 (done before 12.4 at the student's request), so the remediation and export screens are made in this style directly instead of being restyled later. Guide decision D44.
 
 **Preview:** [`style-preview.html`](style-preview.html), the results dashboard of the real sample scan (12.3) in this style; open it in a browser.
 

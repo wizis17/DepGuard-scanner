@@ -187,7 +187,7 @@ describe('scan results (/scans/:scanId, tracker 12.1)', () => {
     expect(await screen.findByRole('table', { name: 'Findings' })).toBeInTheDocument()
 
     await user.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'shop-api' }))
-    await user.click(await screen.findByRole('link', { name: 'Scan history' }))
+    await user.click(await within(await screen.findByRole('main')).findByRole('link', { name: 'Scan history' }))
     await user.click(within(await screen.findByRole('table', { name: 'Scans of shop-api' })).getByRole('link', { name: '1 Dec 2026, 14:32' }))
     expect(await screen.findByRole('table', { name: 'Findings' })).toBeInTheDocument()
     expect(server.requests).toContain(`GET /api/scans/${server.scanIds(projectId)[0]}/findings`)
