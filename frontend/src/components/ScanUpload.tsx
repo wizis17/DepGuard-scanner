@@ -206,8 +206,8 @@ function FileCard({ slot, file, checked, error, disabled, cardRef, onChoose }: F
       aria-describedby={error ? `${id}-error` : undefined}
       className={`grid content-start gap-3 rounded-xl border bg-surface p-4 outline-offset-2 sm:p-5 ${border}`}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 id={`${id}-title`} className="font-mono text-sm font-semibold">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 id={`${id}-title`} className="font-mono text-sm font-semibold whitespace-nowrap">
           {title}
         </h3>
         <span className="text-xs text-muted">{tag}</span>

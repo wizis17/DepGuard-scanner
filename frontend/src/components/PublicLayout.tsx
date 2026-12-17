@@ -2,6 +2,7 @@ import { Link, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { secondaryButton } from './button-styles'
 import { Logo } from './Logo'
+import { SettingsMenu } from './SettingsMenu'
 
 /** The project's source code (wireframe 1 links to it from the header and footer). */
 export const REPOSITORY_URL = 'https://github.com/wizis17/DepGuard-scanner'
@@ -16,7 +17,7 @@ export function PublicLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule bg-surface px-5 py-3">
+      <header className="relative z-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-rule bg-surface px-5 py-3">
         <Link to="/" aria-label="DepGuard, home">
           <Logo />
         </Link>
@@ -31,7 +32,8 @@ export function PublicLayout() {
             GitHub
           </a>
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
+          <SettingsMenu />
           {signedIn ? (
             <Link to="/projects" className={secondaryButton}>
               Your projects
@@ -49,7 +51,7 @@ export function PublicLayout() {
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-surface px-5 py-4 text-sm text-muted">
-        <p>DepGuard Scanner, a final-year software engineering project. Advisory data from OSV.dev.</p>
+        <p>DepGuard Scanner · Advisory data from OSV.dev</p>
         <a href={REPOSITORY_URL} className="hover:text-ink" target="_blank" rel="noopener noreferrer">
           wizis17/DepGuard-scanner
         </a>

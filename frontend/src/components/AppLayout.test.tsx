@@ -6,18 +6,24 @@ import { renderAt } from '../test/render-app'
 const sidebar = () => screen.getByRole('navigation', { name: 'Main' })
 
 describe('signed-in frame and sidebar (style guide v2, tracker 12.5)', () => {
-  it('lists Projects, the sample report and GitHub, marks the current page, and shows who is signed in', async () => {
+  it('lists only your work, marks the current page, and shows who is signed in', async () => {
     fakeServer({ signedIn: true, projects: [{ name: 'shop-api' }] })
     renderAt('/projects')
     await screen.findByRole('heading', { name: 'Projects', level: 1 })
 
     expect(within(sidebar()).getByRole('link', { name: 'Projects' })).toHaveAttribute('aria-current', 'page')
-    expect(within(sidebar()).getByRole('link', { name: 'Sample report' })).toHaveAttribute('href', '/sample')
-    expect(within(sidebar()).getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/wizis17/DepGuard-scanner')
-    // No project open: no project section.
-    expect(within(sidebar()).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
+    // No project open: no project section. The sample and the repository are on the public pages.
+    expect(within(sidebar()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Projects'])
     expect(screen.getByText('Tang KavTheng')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  it('offers the sample report to someone with no projects yet', async () => {
+    fakeServer({ signedIn: true })
+    renderAt('/projects')
+    await screen.findByRole('heading', { name: 'Create your first project' })
+
+    expect(screen.getByRole('link', { name: 'See a sample report' })).toHaveAttribute('href', '/sample')
   })
 
   it("adds the open project's pages, and they lead to them", async () => {

@@ -7,6 +7,7 @@ import { card, iconTile, pageSummary, pageTitle, primaryButton, secondaryButton 
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { formatDateTime } from '../format'
+import { linkClass } from './AuthCard'
 
 type Load = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; projects: Project[] }
 
@@ -46,7 +47,7 @@ export function ProjectsPage() {
 
   if (load.status === 'loading') {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p role="status" className="text-muted">
           Loading projects…
         </p>
@@ -56,7 +57,7 @@ export function ProjectsPage() {
 
   if (load.status === 'failed') {
     return (
-      <main className="mx-auto grid max-w-2xl gap-5 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-10 sm:px-8">
         <h1 className={pageTitle}>Projects</h1>
         <FormAlert title="Can't load your projects.">The status below shows which part isn't answering.</FormAlert>
         <div>
@@ -79,7 +80,7 @@ export function ProjectsPage() {
   if (load.projects.length === 0) {
     return (
       <main className="mx-auto max-w-md px-4 py-12 sm:px-0">
-        <div className="grid size-14 place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
+        <div className="grid size-14 place-items-center rounded-2xl border border-rule bg-surface text-ink" aria-hidden="true">
           <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
             <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
           </svg>
@@ -87,6 +88,12 @@ export function ProjectsPage() {
         <h1 className="mt-6 text-3xl font-medium tracking-tight">Create your first project</h1>
         <p className="mt-2 mb-6 text-muted">A project holds the scans of one app, so you can see what changed between scans.</p>
         <ProjectForm submitLabel="Create project" busyLabel="Creating…" onSubmit={create} />
+        <p className="mt-6 text-sm text-muted">
+          Want to see what a scan shows first?{' '}
+          <Link to="/sample" className={linkClass}>
+            See a sample report
+          </Link>
+        </p>
       </main>
     )
   }

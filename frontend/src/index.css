@@ -1,6 +1,18 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/hanken-grotesk';
-@import '@fontsource-variable/martian-mono/standard.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/* `dark:` follows the theme switch: the chosen Dark, or the system's dark unless Light was chosen. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
 
 /*
   Design tokens: style guide v2 (docs/design/style-guide.md, tracker 12.5, D44).
@@ -106,6 +118,11 @@
   color-scheme: dark;
 }
 
+/* Landing page motion (always behind motion-safe: stops for reduced motion). */
+@theme {
+  --animate-spin-slow: spin 90s linear infinite;
+}
+
 @theme inline {
   --color-canvas: var(--canvas);
   --color-paper: var(--paper);
@@ -135,8 +152,8 @@
   --color-sev-unknown: var(--sev-unknown);
   --color-sev-unknown-soft: var(--sev-unknown-soft);
 
-  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Martian Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
 
 @layer base {
@@ -146,19 +163,15 @@
     line-height: 1.5;
   }
 
-  /* Package names, versions and advisory ids: Martian Mono, slightly narrowed. */
-  code,
-  .font-mono {
-    font-stretch: 87.5%;
-  }
-
-  /* Martian Mono is large for its size; scale inline code to sit with the text around it. */
+  /* Package names, versions and advisory ids use Geist Mono; scale inline code to sit with the text around it. */
   code {
-    font-size: 0.85em;
+    font-size: 0.9em;
   }
 
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
+
 }
+

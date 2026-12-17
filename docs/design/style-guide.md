@@ -22,7 +22,7 @@ DepGuard takes the **style** only: not the names, logos, icons, the hexagon map,
 | 1 | **Accent stays blue** (`brand`) for links, focus and selection. The current page in the sidebar and the main button on a screen are **black** (`action`), as in the main reference | In DepGuard green already means "clean scan" (`ok`); black marks "you are here" and "do this" without competing with green or the severity colours |
 | 2 | **Severity colours stay reserved for severity** (Critical, High, Medium, Low, Unknown), never for buttons, links, navigation or decoration. `danger` stays for form errors only | A glance at a page must never mislead about risk (guide §11, D3) |
 | 3 | **Every text colour passes WCAG AA (4.5 : 1)**, in both themes, including the soft grey labels the reference uses; checked by numbers (§4) | The reference's lightest greys are too faint to read; the calm look stays, the faintness doesn't |
-| 4 | **Dark mode stays**, with a dark value for every colour, checked the same way | It exists today (step 4.1) and users who choose it keep it |
+| 4 | **Dark mode stays**, with a dark value for every colour, checked the same way. A **System / Light / Dark** switch, in a small Settings panel behind a gear at the top right of every page (signed-in top bar and public header), lets a user override the computer's setting; the choice is kept in that browser and applied before the page is drawn (added 2026-12-16) | It exists today (step 4.1) and users who choose it keep it; someone whose computer is dark may still want a light dashboard, or the other way round |
 
 And one rule from the student: **the landing page and the results dashboard stay clean.** They keep exactly their current sections and content (12.1, 12.3); the new style changes how they look, never adds widgets, charts or extra numbers. A summary line or a context pill may only restate numbers the page already has (e.g. "1 critical and 9 high findings need attention").
 
@@ -83,7 +83,7 @@ Contrast, dark: lowest 5.9 (brand on brand-soft); muted on surface 6.6; every se
 
 | Thing | Value |
 | --- | --- |
-| Fonts | Hanken Grotesk (text) and Martian Mono (package names, versions, advisory ids), as now |
+| Fonts | Geist (text) and Geist Mono (package names, versions, advisory ids), self-hosted variable fonts from `@fontsource-variable` (changed 2026-12-17, was Hanken Grotesk and Martian Mono). Geist Mono has no width axis, so the old narrowing is gone; inline code is 0.9em. `style-preview.html` and the wireframes still show the old fonts |
 | Page title | 40 px, weight 500, letter spacing -0.02 em |
 | Summary line under the title | 16 px, `muted`, the key part in `ink` |
 | Key numbers | 48 px, weight 400, tabular figures; in a card 34 px |
@@ -127,7 +127,7 @@ flowchart LR
 
 **Signed-in pages** (projects, project, history, results): `canvas` behind one rounded `paper` frame with 16 px margin (none on phones).
 
-- **Sidebar** (248 px, `paper`): a black logo tile and "DepGuard / Dependency scanner"; groups with small `muted` headings: *Workspace* (Projects), the project's name when inside one (Overview, Latest scan, Scan history), *Explore* (Sample report, GitHub); at the bottom the user card (initials, Sign out). Current page: **black pill** (`action`) with white text and icon. Counts (projects, findings) in small outlined round badges.
+- **Sidebar** (248 px, `paper`): a black logo tile and "DepGuard / Dependency scanner" (the mark: four blades turning around an open centre with four needles to the corners, drawn by `frontend/scripts/make-logo-mark.mjs`; single colour, so it follows the theme; also the favicon); groups with small `muted` headings: *Workspace* (Projects), the project's name when inside one (Overview, Latest scan, Scan history); at the bottom the user card (initials, name and email cut with "…" when long, Sign out). No *Explore* group (decided 2026-12-16 after building it): the sample report and the repository are for visitors and stay on the public pages; a new user with no projects gets "See a sample report" under the create form. Current page: **black pill** (`action`) with white text and icon. Counts (projects, findings) in small outlined round badges.
 - **Top row** (inside the frame): breadcrumb on the left; on the right a rounded search field where the page has one (results: "Search package or advisory") and the page's main action as a black button ("+ New scan", "+ New project").
 - **Page header**: the title (40 px) and one summary line made from the page's own numbers.
 - **Below 1024 px** the sidebar becomes a menu button in the top bar; below 640 px the frame has no margin or radius.
@@ -159,7 +159,7 @@ flowchart LR
 
 | Page | What changes | What stays |
 | --- | --- | --- |
-| Landing `/` (clean) | Colours, larger type, rounded cards for the lockfile excerpt and honesty notes, the severity card for the sample's numbers, black "Get started" | Every section, its text and its order (12.3); no sidebar |
+| Landing `/` (clean) | Colours, larger type, rounded cards for the honesty notes, the severity card for the sample's numbers. **Decoration** (revised 2026-12-17: a cutting mat and then a blueprint were built and dropped after review, they looked boxed-in and heavy): a centred, text-only first screen that fills the window height from 640 px up (on phones it keeps its own height), headline 72 px on wide screens, and a centred "How it works" heading over its centred steps (badge, headline, one paragraph, the two buttons; changed 2026-12-17 when the lockfile card and its floating chips were removed at the owner's request) on a faint dot grid, with the logo mark as a large watermark (6 % opacity) turning slowly behind it; round icon discs on a dashed line for the three steps, icon tiles on the feature cards, icons on the two note cards (ordinary cards on the slightly darker tint, not inverted; changed 2026-12-17 because they were white in dark mode and black in light). All icons are line icons in the text colour and hidden from screen readers. Movement only when the computer allows it (`motion-safe`). Normal tokens only: no blue background, no extra contrast exceptions; links and focus stay as everywhere else | Every section, its text and its order (12.3); no sidebar |
 | Sample `/sample` | Same as the results page | Real stored scan, note, panel (D43) |
 | Sign in / sign up | Centred card on `canvas` | Fields, messages (D16) |
 | Projects | Sidebar and frame; a greeting title ("Good afternoon") with the number of projects; projects as cards | Contents |

@@ -120,7 +120,7 @@ export function ScanPage() {
 
   if (load.status === 'loading') {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p role="status" className="text-muted">
           Loading scan…
         </p>
@@ -130,7 +130,7 @@ export function ScanPage() {
 
   if (load.status === 'not-found') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-3 px-4 py-10 sm:px-8">
         <h1 className="text-3xl font-medium tracking-tight">Scan not found</h1>
         <p className="text-muted">It may have been deleted with its project, or the link is wrong.</p>
         <Link to="/projects" className={linkClass}>
@@ -142,7 +142,7 @@ export function ScanPage() {
 
   if (load.status === 'failed') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-8">
         <FormAlert title="Can't load this scan.">Check your connection and try again.</FormAlert>
         <div>
           <button

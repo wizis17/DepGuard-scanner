@@ -180,7 +180,7 @@ export function HistoryPage() {
 
   if (load.status === 'loading') {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p role="status" className="text-muted">
           Loading scan history…
         </p>
@@ -190,7 +190,7 @@ export function HistoryPage() {
 
   if (load.status === 'not-found') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-3 px-4 py-10 sm:px-8">
         <h1 className="text-3xl font-medium tracking-tight">Project not found</h1>
         <p className="text-muted">It may have been deleted, or the link is wrong.</p>
         <Link to="/projects" className={linkClass}>
@@ -202,7 +202,7 @@ export function HistoryPage() {
 
   if (load.status === 'failed') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-8">
         <FormAlert title="Can't load the scan history.">Check your connection and try again.</FormAlert>
         <div>
           <button
@@ -224,7 +224,7 @@ export function HistoryPage() {
   const dateOf = (id: string) => formatDateTime(scans.find((scan) => scan.id === id)!.createdAt)
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-7 sm:px-8">
+    <main className="mx-auto grid max-w-6xl gap-6 px-4 py-7 sm:px-8">
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
         <Link to="/projects" className="hover:text-ink hover:underline">
           Projects

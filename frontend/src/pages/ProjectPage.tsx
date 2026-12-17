@@ -9,7 +9,7 @@ import {
   type ProjectInput,
 } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
-import { card, dangerButton, pageTitle, secondaryButton } from '../components/button-styles'
+import { card, cardHead, dangerButton, iconTile, pageSummary, pageTitle, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { ScanUpload } from '../components/ScanUpload'
@@ -80,7 +80,7 @@ export function ProjectPage() {
 
   if (load.status === 'loading') {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p role="status" className="text-muted">
           Loading project…
         </p>
@@ -90,7 +90,7 @@ export function ProjectPage() {
 
   if (load.status === 'not-found') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-3 px-4 py-10 sm:px-8">
         <h1 className="text-3xl font-medium tracking-tight">Project not found</h1>
         <p className="text-muted">It may have been deleted, or the link is wrong.</p>
         <Link to="/projects" className={linkClass}>
@@ -102,7 +102,7 @@ export function ProjectPage() {
 
   if (load.status === 'failed') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-8">
         <FormAlert title="Can't load this project.">Check your connection and try again.</FormAlert>
         <div>
           <button
@@ -145,7 +145,7 @@ export function ProjectPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-3xl gap-8 px-4 py-7 sm:px-8">
+    <main className="mx-auto grid max-w-6xl gap-8 px-4 py-7 sm:px-8">
       <div className="grid gap-4">
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
           <Link to="/projects" className="hover:text-ink hover:underline">
@@ -177,8 +177,9 @@ export function ProjectPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <h1 className={`${pageTitle} break-words`}>{project.name}</h1>
-              <p className={`mt-1 ${project.description ? 'text-muted' : 'text-muted italic'}`}>
-                {project.description ?? 'No description'}
+              <p className={pageSummary}>
+                {project.description ? <span>{project.description}</span> : <span className="italic">No description</span>}
+                {` · ${project.scans.length === 1 ? '1 scan' : `${project.scans.length} scans`}`}
               </p>
             </div>
             {mode === 'view' && (
@@ -219,58 +220,67 @@ export function ProjectPage() {
         )}
       </div>
 
-      <ScanUpload
-        projectId={project.id}
-        onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
-        onSignedOut={sessionEnded}
-        onProjectGone={() => setLoad({ status: 'not-found' })}
-      />
+      {/* Side by side when the screen is wide enough for both; stacked otherwise. */}
+      <div className="grid items-start gap-8 2xl:grid-cols-[3fr_2fr]">
+        <ScanUpload
+          projectId={project.id}
+          onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
+          onSignedOut={sessionEnded}
+          onProjectGone={() => setLoad({ status: 'not-found' })}
+        />
 
-      <section aria-labelledby="scans-title" className={`${card} overflow-hidden`}>
-        <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
-          <h2 id="scans-title" className="font-bold">
-            Recent scans
-          </h2>
-          <Link to={`/projects/${encodeURIComponent(project.id)}/history`} className={linkClass}>
-            Scan history
-          </Link>
-        </div>
-        {project.scans.length === 0 ? (
-          <p className="px-5 py-4 text-muted">No scans yet.</p>
-        ) : (
-          <ul aria-labelledby="scans-title">
-            {project.scans.map((scan) => {
-              const found = findingSummary(scan)
-              return (
-                <li
-                  key={scan.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
-                >
-                  <span className="grid min-w-0">
-                    <Link to={`/scans/${encodeURIComponent(scan.id)}`} className="justify-self-start hover:underline">
-                      {formatDateTime(scan.createdAt)}
-                    </Link>
-                    <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
-                  </span>
-                  <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-                    {found && (
-                      <span className={`text-sm ${scan.findingCount > 0 ? 'font-semibold text-ink' : 'text-muted'}`}>{found}</span>
-                    )}
-                    {/* Green only for a completed scan that found nothing: findings are never an all-clear. */}
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
-                        scan.status === 'COMPLETED' && scan.findingCount === 0 ? 'bg-ok-soft text-ok' : 'bg-sunken text-muted'
-                      }`}
-                    >
-                      {scanStatusLabel[scan.status]}
+        <section aria-labelledby="scans-title" className={`${card} overflow-hidden`}>
+          <div className={cardHead}>
+            <span className={iconTile} aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 8v4l3 2" />
+              </svg>
+            </span>
+            <h2 id="scans-title" className="flex-1 text-lg font-medium">
+              Recent scans
+            </h2>
+            <Link to={`/projects/${encodeURIComponent(project.id)}/history`} className={linkClass}>
+              Scan history
+            </Link>
+          </div>
+          {project.scans.length === 0 ? (
+            <p className="px-5 py-4 text-muted">No scans yet.</p>
+          ) : (
+            <ul aria-labelledby="scans-title">
+              {project.scans.map((scan) => {
+                const found = findingSummary(scan)
+                return (
+                  <li
+                    key={scan.id}
+                    className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-rule px-5 py-3.5 last:border-b-0"
+                  >
+                    <span className="grid min-w-0">
+                      <Link to={`/scans/${encodeURIComponent(scan.id)}`} className="justify-self-start hover:underline">
+                        {formatDateTime(scan.createdAt)}
+                      </Link>
+                      <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
                     </span>
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                      {found && (
+                        <span className={`text-sm ${scan.findingCount > 0 ? 'font-semibold text-ink' : 'text-muted'}`}>{found}</span>
+                      )}
+                      {/* Green only for a completed scan that found nothing: findings are never an all-clear. */}
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
+                          scan.status === 'COMPLETED' && scan.findingCount === 0 ? 'bg-ok-soft text-ok' : 'bg-sunken text-muted'
+                        }`}
+                      >
+                        {scanStatusLabel[scan.status]}
+                      </span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

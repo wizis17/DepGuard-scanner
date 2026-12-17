@@ -35,3 +35,4 @@ export const pill = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-
 /** Page title (40 px) and the summary line under it. */
 export const pageTitle = 'text-[34px] leading-tight font-medium tracking-tight sm:text-[40px]'
 export const pageSummary = 'mt-2 text-base text-muted'
+

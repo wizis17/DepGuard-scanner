@@ -133,6 +133,32 @@ describe('sign in page', () => {
   })
 })
 
+describe('leaving the sign-in and sign-up pages without an account', () => {
+  const landing = () => screen.findByRole('heading', { name: 'Know what’s vulnerable in your npm tree', level: 1 })
+
+  it('offers a way back to the landing page from sign-up', async () => {
+    fakeServer()
+    const user = renderAt('/sign-up')
+    await screen.findByRole('heading', { name: 'Create your account' })
+
+    await user.click(screen.getByRole('link', { name: 'Back to home' }))
+
+    expect(await landing()).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Create your account' })).not.toBeInTheDocument()
+  })
+
+  it('offers the same way back from sign-in', async () => {
+    fakeServer()
+    const user = renderAt('/sign-in')
+    await signInHeading()
+
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
+    await user.click(screen.getByRole('link', { name: 'Back to home' }))
+
+    expect(await landing()).toBeInTheDocument()
+  })
+})
+
 describe('sign up page', () => {
   it('creates the account and opens projects signed in', async () => {
     const server = fakeServer()
