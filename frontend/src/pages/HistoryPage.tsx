@@ -9,10 +9,11 @@ import {
   type ScanComparison,
 } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
-import { primaryButton, secondaryButton } from '../components/button-styles'
+import { card, pageSummary, pageTitle, primaryButton, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { formatDateTime, scanStatusLabel } from '../format'
+import { useCurrentProject } from '../components/current-project'
 import { linkClass } from './AuthCard'
 
 type Load =
@@ -91,10 +92,10 @@ function ChangeColumn({
   explain: (f: ChangedFinding) => string
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-rule bg-surface">
+    <div className={`${card} overflow-hidden`}>
       <h3 className="flex justify-between border-b border-rule px-4 py-3 font-bold">
         <span>{title}</span>
-        <span className="font-mono text-sm font-semibold">{count}</span>
+        <span className="text-sm font-semibold tabular-nums">{count}</span>
       </h3>
       <FindingList label={label} findings={findings} explain={explain} />
     </div>
@@ -106,7 +107,7 @@ function SincePrevious({ row }: { row: HistoryRow }) {
   if (row.status === 'PENDING' || row.status === 'RUNNING') return <span className="text-muted">{scanStatusLabel[row.status]}…</span>
   if (row.status === 'FAILED') return <span className="text-muted">—</span>
   return (
-    <span className="grid gap-0.5 font-mono text-sm">
+    <span className="grid gap-0.5 text-sm tabular-nums">
       {row.sincePrevious ? (
         <span className="flex flex-wrap gap-x-3">
           <span>+{row.sincePrevious.new} new</span>
@@ -128,6 +129,7 @@ export function HistoryPage() {
   const { projectId = '' } = useParams()
   const { sessionEnded } = useAuth()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
+  useCurrentProject(load.status === 'ready' ? { id: projectId, name: load.name } : null)
   const [selected, setSelected] = useState<string | null>(null)
   // Kept with the pair of scans it belongs to, so a new choice shows "Comparing…" until its answer arrives.
   const [comparison, setComparison] = useState<{ key: string; value: Comparison } | null>(null)
@@ -178,7 +180,7 @@ export function HistoryPage() {
 
   if (load.status === 'loading') {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
         <p role="status" className="text-muted">
           Loading scan history…
         </p>
@@ -188,8 +190,8 @@ export function HistoryPage() {
 
   if (load.status === 'not-found') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-3 px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-extrabold tracking-tight">Project not found</h1>
+      <main className="mx-auto grid max-w-6xl gap-3 px-4 py-10 sm:px-8">
+        <h1 className="text-3xl font-medium tracking-tight">Project not found</h1>
         <p className="text-muted">It may have been deleted, or the link is wrong.</p>
         <Link to="/projects" className={linkClass}>
           Back to projects
@@ -200,7 +202,7 @@ export function HistoryPage() {
 
   if (load.status === 'failed') {
     return (
-      <main className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-8">
         <FormAlert title="Can't load the scan history.">Check your connection and try again.</FormAlert>
         <div>
           <button
@@ -222,7 +224,7 @@ export function HistoryPage() {
   const dateOf = (id: string) => formatDateTime(scans.find((scan) => scan.id === id)!.createdAt)
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto grid max-w-6xl gap-6 px-4 py-7 sm:px-8">
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
         <Link to="/projects" className="hover:text-ink hover:underline">
           Projects
@@ -239,18 +241,18 @@ export function HistoryPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Scan history</h1>
-          <p className="mt-1 text-muted">{`${plural(scans.length, 'scan', 'scans')} of ${name}`}</p>
+          <h1 className={pageTitle}>Scan history</h1>
+          <p className={pageSummary}>{`${plural(scans.length, 'scan', 'scans')} of ${name}`}</p>
         </div>
         <Link to={`/projects/${encodeURIComponent(projectId)}`} className={primaryButton}>
-          New scan
+          <span aria-hidden="true">+</span> New scan
         </Link>
       </div>
 
       {scans.length === 0 ? (
-        <p className="rounded-xl border border-rule bg-surface px-5 py-4 text-muted">No scans yet.</p>
+        <p className={`${card} px-5 py-4 text-muted`}>No scans yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-rule bg-surface">
+        <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-left">
             <caption className="sr-only">Scans of {name}</caption>
             <thead className="border-b border-rule text-sm text-muted">
@@ -276,10 +278,12 @@ export function HistoryPage() {
               {scans.map((row) => {
                 const isSelected = row.id === selected
                 return (
-                  <tr key={row.id} className={`border-b border-rule last:border-b-0 ${isSelected ? 'bg-brand-soft' : ''}`}>
+                  <tr key={row.id} className={`border-b border-rule last:border-b-0 ${isSelected ? 'bg-sunken' : ''}`}>
                     <td className="px-4 py-3">
                       <span className="grid gap-1">
-                        <span>{formatDateTime(row.createdAt)}</span>
+                        <Link to={`/scans/${encodeURIComponent(row.id)}`} className="justify-self-start hover:underline">
+                          {formatDateTime(row.createdAt)}
+                        </Link>
                         {row.previousScanId && (
                           <button
                             type="button"
@@ -294,18 +298,18 @@ export function HistoryPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold ${
-                          row.status === 'COMPLETED' && row.findingCount === 0 ? 'border-ok/40 text-ok' : 'border-rule text-muted'
+                        className={`rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
+                          row.status === 'COMPLETED' && row.findingCount === 0 ? 'bg-ok-soft text-ok' : 'bg-sunken text-muted'
                         }`}
                       >
                         {scanStatusLabel[row.status]}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono">{row.status === 'COMPLETED' || row.status === 'PARTIAL' ? row.findingCount : '—'}</td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">{row.status === 'COMPLETED' || row.status === 'PARTIAL' ? row.findingCount : '—'}</td>
                     <td className="px-4 py-3">
                       <SincePrevious row={row} />
                     </td>
-                    <td className="px-4 py-3 font-mono">{row.packageCount}</td>
+                    <td className="px-4 py-3 tabular-nums">{row.packageCount}</td>
                   </tr>
                 )
               })}

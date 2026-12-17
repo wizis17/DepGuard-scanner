@@ -182,3 +182,71 @@ export function compareScans(scanId: string, withScanId: string, fetchImpl: type
   const url = `/api/scans/${encodeURIComponent(scanId)}/compare?with=${encodeURIComponent(withScanId)}`
   return request(fetchImpl, url, undefined, (body) => body as unknown as ScanComparison)
 }
+
+/** A scan with its totals, for the results page (tracker 12.1). */
+export interface ScanDetail {
+  id: string
+  projectId: string
+  projectName: string
+  status: ScanStatus
+  sourceFileName: string
+  createdAt: string
+  completedAt: string | null
+  /** Safe to show; set only when the scan failed. */
+  errorMessage: string | null
+  packages: { total: number; direct: number; unchecked: number; skipped: number }
+  severityCounts: Record<Severity, number>
+  findingCount: number
+}
+
+/** One finding with its package and advisory (most severe first from the API). */
+export interface Finding {
+  id: string
+  severity: Severity
+  packageName: string
+  version: string
+  isDirect: boolean
+  isDev: boolean
+  path: string | null
+  osvId: string
+  summary: string | null
+  affectedRange: string | null
+  /** null: the advisory gives no fix ("Not provided"). */
+  fixedVersion: string | null
+  /** Package names on the shortest way in, ending with this one; null if the scan recorded no paths (D40). */
+  via: string[] | null
+}
+
+/** One step of "how it gets into your project". */
+export type PathStep =
+  | { kind: 'project' }
+  | { kind: 'folder'; folder: string }
+  | { kind: 'package'; name: string; version: string | null }
+
+/** Everything the finding panel shows (tracker 12.2). */
+export interface FindingDetail extends Finding {
+  scanId: string
+  aliases: string[]
+  severitySource: 'github' | 'cvss' | 'none'
+  cvssScore: number | null
+  cvssVector: string | null
+  advisoryUrl: string
+  references: { type: string; url: string }[]
+  paths: PathStep[][]
+  morePaths: boolean
+  pathsRecorded: boolean
+}
+
+const scanUrl = (id: string) => `/api/scans/${encodeURIComponent(id)}`
+
+export function getScan(scanId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, scanUrl(scanId), undefined, (body) => body.scan as ScanDetail)
+}
+
+export function listFindings(scanId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, `${scanUrl(scanId)}/findings`, undefined, (body) => body.findings as Finding[])
+}
+
+export function getFinding(findingId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, `/api/findings/${encodeURIComponent(findingId)}`, undefined, (body) => body.finding as FindingDetail)
+}

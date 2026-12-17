@@ -6,7 +6,7 @@ import { requireOwner } from "../ownership/require-owner.js";
 import { compareScans } from "../history/compare-scans.js";
 import type { HistoryStore } from "../history/history-store.js";
 import { isFinished } from "../history/scan-history.js";
-import type { ScanStore } from "./scan-store.js";
+import { SEVERITIES, type ScanStore, type Severity } from "./scan-store.js";
 
 export interface ScansOptions {
   store: ScanStore;
@@ -16,12 +16,36 @@ export interface ScansOptions {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NEEDS_OTHER_SCAN = { field: "with", message: "Choose another scan of this project to compare with." };
+const BAD_SEVERITY = { field: "severity", message: "Use CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN, separated by commas." };
+
+/** `?severity=high,critical` → the groups asked for; undefined when not given; null when it can't be read. */
+function readSeverities(value: unknown): Severity[] | undefined | null {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") return null; // given twice: ?severity=A&severity=B
+  const asked = value.split(",").map((part) => part.trim().toUpperCase());
+  return asked.every((s): s is Severity => (SEVERITIES as readonly string[]).includes(s)) ? asked : null;
+}
 
 /** Guide §15 scan endpoints. Every route needs a session and ownership of :scanId. */
 export function createScansRouter({ store, ownership, history }: ScansOptions, tokens: SessionTokens) {
   const router = Router();
   router.use(requireAuth(tokens));
   const owned = requireOwner(ownership, "scan", "scanId");
+
+  // Tracker 12.1: the results page reads the scan's totals here, and polls it while the scan runs.
+  router.get("/:scanId", owned, async (req, res) => {
+    const scan = await store.getScan(req.params.scanId as string, res.locals.userId!);
+    if (!scan) return void res.status(404).json({ error: "Not found" }); // deleted since the check
+    res.json({ scan });
+  });
+
+  router.get("/:scanId/findings", owned, async (req, res) => {
+    const severities = readSeverities(req.query.severity);
+    if (severities === null) return void res.status(400).json({ error: "Invalid input", details: [BAD_SEVERITY] });
+    const findings = await store.listFindings(req.params.scanId as string, res.locals.userId!, severities);
+    if (!findings) return void res.status(404).json({ error: "Not found" });
+    res.json({ findings });
+  });
 
   router.get("/:scanId/dependencies", owned, async (req, res) => {
     const dependencies = await store.listDependencies(req.params.scanId as string, res.locals.userId!);

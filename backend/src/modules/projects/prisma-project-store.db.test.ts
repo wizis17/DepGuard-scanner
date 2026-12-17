@@ -165,19 +165,28 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     const scan = await store.addScan(project.id, alice, {
       sourceFileName: "package-lock.json",
       dependencies: [
-        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash" },
-        { name: "ms", version: "2.0.0", isDirect: false, isDev: true, path: "node_modules/debug/node_modules/ms" },
+        { name: "lodash", version: "4.17.20", isDirect: true, isDev: false, path: "node_modules/lodash", requiredBy: [""] },
+        { name: "ms", version: "2.0.0", isDirect: false, isDev: true, path: "node_modules/debug/node_modules/ms", requiredBy: ["node_modules/debug"] },
       ],
     });
 
     const rows = await prisma.dependency.findMany({
       where: { scanId: scan!.id },
       orderBy: { packageName: "asc" },
-      select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true },
+      select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true, requiredBy: true },
     });
     expect(rows).toEqual([
-      { packageName: "lodash", ecosystem: "npm", version: "4.17.20", isDirect: true, isDev: false, lockfilePath: "node_modules/lodash" },
-      { packageName: "ms", ecosystem: "npm", version: "2.0.0", isDirect: false, isDev: true, lockfilePath: "node_modules/debug/node_modules/ms" },
+      { packageName: "lodash", ecosystem: "npm", version: "4.17.20", isDirect: true, isDev: false, lockfilePath: "node_modules/lodash", requiredBy: [""] },
+      {
+        packageName: "ms",
+        ecosystem: "npm",
+        version: "2.0.0",
+        isDirect: false,
+        isDev: true,
+        lockfilePath: "node_modules/debug/node_modules/ms",
+        // Who loads it (tracker 12.2, D40).
+        requiredBy: ["node_modules/debug"],
+      },
     ]);
   });
 
@@ -202,5 +211,5 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
 });
 
 function dependency(name: string, i: number) {
-  return { name, version: `1.0.${i}`, isDirect: i % 2 === 0, isDev: false, path: `node_modules/${name}` };
+  return { name, version: `1.0.${i}`, isDirect: i % 2 === 0, isDev: false, path: `node_modules/${name}`, requiredBy: [""] };
 }

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepGuard style v2 preview</title>
+<!-- Style guide v2 preview (docs/design/style-guide.md, D44): the results dashboard of the real sample scan (tracker 12.3). A picture of the design, not app code. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@87.5,400;87.5,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #ECEAE6; --paper: #F6F5F3; --surface: #FFFFFF; --sunken: #EFEEEB;
+    --ink: #1C1B19; --muted: #5E5B55; --rule: #E4E2DE;
+    --brand: #2747D9; --action: #1C1B19; --action-ink: #FFFFFF;
+    --crit: #B4123C; --crit-soft: #FCE9EE; --high: #B93D0B; --high-soft: #FDEDE4;
+    --med: #8F5404; --med-soft: #FBF0DC; --low: #3B6D61; --low-soft: #E5F0EC; --unk: #5F6672; --unk-soft: #EEEFF1;
+  }
+  * { box-sizing: border-box; }
+  .board { width: 1280px; background: var(--canvas); padding: 24px; border-radius: 24px; font-family: 'Hanken Grotesk', system-ui, sans-serif; color: var(--ink); font-size: 15px; line-height: 1.45; }
+  .frame { display: grid; grid-template-columns: 248px 1fr; background: var(--paper); border-radius: 20px; overflow: hidden; box-shadow: 0 1px 2px rgb(28 27 25 / 6%); }
+  .mono { font-family: 'Martian Mono', ui-monospace, monospace; font-stretch: 87.5%; }
+
+  /* Sidebar */
+  .side { border-right: 1px solid var(--rule); padding: 22px 16px; display: flex; flex-direction: column; gap: 22px; min-height: 980px; }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 0 6px; }
+  .logo { width: 40px; height: 40px; border-radius: 11px; background: var(--action); display: grid; place-items: center; }
+  .brand b { display: block; font-size: 17px; font-weight: 600; }
+  .brand span { font-size: 13px; color: var(--muted); }
+  .group { display: grid; gap: 2px; }
+  .group h4 { margin: 0 0 6px; padding: 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .nav { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 999px; font-size: 15px; color: var(--ink); text-decoration: none; }
+  .nav svg { flex: none; }
+  .nav.on { background: var(--action); color: var(--action-ink); }
+  .count { margin-left: auto; min-width: 28px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; font-size: 12px; text-align: center; color: var(--muted); background: var(--surface); }
+  .side .foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--rule); font-size: 13px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--sunken); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+
+  /* Main */
+  .main { padding: 26px 32px 32px; display: grid; gap: 26px; align-content: start; }
+  .top { display: flex; align-items: center; gap: 12px; }
+  .crumb { font-size: 13px; color: var(--muted); }
+  .crumb b { color: var(--ink); font-weight: 500; }
+  .search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; padding: 9px 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 10px; background: var(--action); color: var(--action-ink); font-weight: 600; font-size: 14px; }
+  h1 { margin: 0; font-size: 40px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+  .sub { margin-top: 8px; color: var(--muted); font-size: 16px; }
+  .metrics { display: flex; gap: 64px; }
+  .metric .label { color: var(--muted); font-size: 15px; }
+  .metric .row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  .metric .num { font-size: 48px; font-weight: 400; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--sunken); color: var(--ink); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .sev-crit { background: var(--crit-soft); color: var(--crit); }
+  .sev-high { background: var(--high-soft); color: var(--high); }
+  .sev-med { background: var(--med-soft); color: var(--med); }
+  .sev-low { background: var(--low-soft); color: var(--low); }
+  .sev-unk { background: var(--unk-soft); color: var(--unk); }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; box-shadow: 0 1px 2px rgb(28 27 25 / 4%), 0 1px 1px rgb(28 27 25 / 3%); }
+  .card-head { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--rule); }
+  .tile { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--rule); display: grid; place-items: center; }
+  .card-head h2 { margin: 0; font-size: 18px; font-weight: 500; }
+  .card-head .right { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+  .round { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--rule); display: grid; place-items: center; }
+  .sevgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; padding: 20px 20px 8px; }
+  .sev .label { font-size: 14px; color: var(--muted); }
+  .sev .n { font-size: 34px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .bar { display: flex; height: 10px; margin: 8px 20px 22px; border-radius: 999px; overflow: hidden; background: var(--sunken); gap: 2px; }
+  .bar span { display: block; }
+  .chips { display: flex; align-items: center; gap: 8px; padding: 14px 20px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 999px; background: var(--sunken); font-size: 14px; }
+  .chip i { font-style: normal; min-width: 24px; padding: 0 7px; border-radius: 999px; background: var(--surface); font-size: 12px; text-align: center; }
+  .chip.on { background: var(--action); color: var(--action-ink); }
+  .chip.on i { background: rgb(255 255 255 / 18%); color: var(--action-ink); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 10px 20px; background: var(--sunken); }
+  td { padding: 14px 20px; border-top: 1px solid var(--rule); vertical-align: top; font-size: 14px; }
+  td .id { display: block; font-size: 12px; color: var(--muted); }
+  .chain { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  td.mono { white-space: nowrap; }
+  .chain b { color: var(--ink); font-weight: 500; }
+  .tag { display: inline-block; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; font-size: 12px; color: var(--muted); }
+  .total { padding: 14px 20px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="frame">
+    <aside class="side">
+      <div class="brand">
+        <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4" stroke-linecap="round"/></svg></div>
+        <div><b>DepGuard</b><span>Dependency scanner</span></div>
+      </div>
+      <div class="group">
+        <h4>Workspace</h4>
+        <a class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Projects<span class="count">4</span></a>
+      </div>
+      <div class="group">
+        <h4>shop-api</h4>
+        <a class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Overview</a>
+        <a class="nav on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg>Latest scan<span class="count" style="background:transparent;color:#fff;border-color:rgb(255 255 255 / 30%)">23</span></a>
+        <a class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Scan history</a>
+      </div>
+      <div class="group">
+        <h4>Explore</h4>
+        <a class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h9l3 3v15H6z"/><path d="M9 11h6M9 15h6"/></svg>Sample report</a>
+        <a class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18c-4 1-4-2-6-2m12 4v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>GitHub</a>
+      </div>
+      <div class="foot"><div class="avatar">YOU</div><div><b style="font-weight:600">Signed in</b><div style="color:var(--muted)">Sign out</div></div></div>
+    </aside>
+
+    <main class="main">
+      <div class="top">
+        <div class="crumb">Projects / shop-api / <b>Scan of 16 Dec 2026, 13:49</b></div>
+        <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search package or advisory</div>
+        <div class="btn">+ New scan</div>
+      </div>
+
+      <div>
+        <h1>shop-api</h1>
+        <div class="sub">Completed 16 December 2026 · advisory data from OSV · <b style="color:var(--ink);font-weight:500">1 critical and 9 high findings need attention</b></div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="label">Findings</div><div class="row"><span class="num">23</span><span class="pill sev-crit"><span class="dot"></span>1 critical</span></div></div>
+        <div class="metric"><div class="label">Packages scanned</div><div class="row"><span class="num">54</span><span class="pill">4 direct · 50 transitive</span></div></div>
+        <div class="metric"><div class="label">Have a fix</div><div class="row"><span class="num">23</span><span class="pill">all findings</span></div></div>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/></svg></div>
+          <h2>By severity</h2>
+          <div class="right">As the advisories state it · never guessed</div>
+        </div>
+        <div class="sevgrid">
+          <div class="sev"><div class="label">Critical</div><div class="n" style="color:var(--crit)">1</div></div>
+          <div class="sev"><div class="label">High</div><div class="n" style="color:var(--high)">9</div></div>
+          <div class="sev"><div class="label">Medium</div><div class="n" style="color:var(--med)">7</div></div>
+          <div class="sev"><div class="label">Low</div><div class="n" style="color:var(--low)">6</div></div>
+          <div class="sev"><div class="label">Unknown</div><div class="n" style="color:var(--unk)">0</div></div>
+        </div>
+        <div class="bar" aria-hidden="true"><span style="flex:1;background:var(--crit)"></span><span style="flex:9;background:var(--high)"></span><span style="flex:7;background:var(--med)"></span><span style="flex:6;background:var(--low)"></span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/></svg></div>
+          <h2>Findings</h2>
+          <div class="right">Most severe first, then direct packages<div class="round"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg></div></div>
+        </div>
+        <div class="chips">
+          <span class="chip on">All <i>23</i></span><span class="chip">Critical and High <i>10</i></span><span class="chip">Direct only <i>8</i></span><span class="chip">Has a fix <i>23</i></span>
+        </div>
+        <table>
+          <thead><tr><th>Severity</th><th>Package</th><th>Advisory</th><th>Comes from</th><th>Fixed in</th></tr></thead>
+          <tbody>
+            <tr><td><span class="pill sev-crit"><span class="dot"></span>Critical</span></td><td class="mono">minimist@1.2.5</td><td><span class="id mono">GHSA-xvch-5gv4-984h</span>Prototype Pollution in minimist</td><td class="chain mono">mkdirp › <b>minimist</b></td><td class="mono">1.2.6</td></tr>
+            <tr><td><span class="pill sev-high"><span class="dot"></span>High</span></td><td class="mono">lodash@4.17.20</td><td><span class="id mono">GHSA-35jh-r3h4-6jhm</span>Command Injection in lodash</td><td><span class="tag">Direct</span></td><td class="mono">4.17.21</td></tr>
+            <tr><td><span class="pill sev-high"><span class="dot"></span>High</span></td><td class="mono">lodash@4.17.20</td><td><span class="id mono">GHSA-r5fr-rjxr-66jc</span>lodash vulnerable to Code Injection via `_.template` imports key names</td><td><span class="tag">Direct</span></td><td class="mono">4.18.0</td></tr>
+            <tr><td><span class="pill sev-high"><span class="dot"></span>High</span></td><td class="mono">semver@5.7.1</td><td><span class="id mono">GHSA-c2qf-rxjj-qqgw</span>semver vulnerable to Regular Expression Denial of Service</td><td><span class="tag">Direct</span></td><td class="mono">5.7.2</td></tr>
+            <tr><td><span class="pill sev-high"><span class="dot"></span>High</span></td><td class="mono">body-parser@1.19.0</td><td><span class="id mono">GHSA-qwcr-r2fm-qrc7</span>body-parser vulnerable to denial of service when url encoding is enabled</td><td class="chain mono">express › <b>body-parser</b></td><td class="mono">1.20.3</td></tr>
+            <tr><td><span class="pill sev-high"><span class="dot"></span>High</span></td><td class="mono">path-to-regexp@0.1.7</td><td><span class="id mono">GHSA-37ch-88jc-xwx2</span>path-to-regexp vulnerable to Regular Expression Denial of Service via multiple route parameters</td><td class="chain mono">express › <b>path-to-regexp</b></td><td class="mono">0.1.13</td></tr>
+          </tbody>
+        </table>
+        <div class="total">23 findings in 10 packages. 44 packages have no known advisory. · Showing 6 of 23</div>
+      </section>
+    </main>
+  </div>
+</div>
+</body>
+</html>

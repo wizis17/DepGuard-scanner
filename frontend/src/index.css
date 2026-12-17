@@ -1,121 +1,177 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/hanken-grotesk';
-@import '@fontsource-variable/martian-mono/standard.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/* `dark:` follows the theme switch: the chosen Dark, or the system's dark unless Light was chosen. */
+@custom-variant dark {
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']), :root:not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+}
 
 /*
-  Design tokens from docs/wireframes (step 4.1).
-  Severity colours are separate from the brand colour and are never used for
-  buttons or links. Use them only to show a finding's severity.
-  `danger` is for form errors (wrong password, field messages), not for severity.
+  Design tokens: style guide v2 (docs/design/style-guide.md, tracker 12.5, D44).
+  Severity colours are only for a finding's severity: never buttons, links or decoration.
+  `danger` is for form errors only. `action` (near-black) is the main button and the current
+  page in the sidebar; `brand` (blue) is for links, focus and selection. Every text colour
+  passes WCAG AA in both themes (theme-contrast.test.ts).
 */
 :root {
-  --paper: #f3f5f8;
+  --canvas: #eceae6;
+  --paper: #f6f5f3;
   --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --ink: #161a22;
-  --muted: #5a6271;
-  --rule: #d9dee6;
+  --sunken: #efeeeb;
+  --surface-2: #efeeeb;
+  --ink: #1c1b19;
+  --muted: #5e5b55;
+  --rule: #e4e2de;
   --brand: #2747d9;
   --brand-ink: #ffffff;
-  --brand-soft: #e6ebfd;
+  --brand-soft: #e8ecfc;
+  --action: #1c1b19;
+  --action-ink: #ffffff;
   --ok: #1f7a4d;
+  --ok-soft: #e4f3ea;
   --danger: #b42332;
   --danger-soft: #fcebed;
 
   --sev-critical: #b4123c;
-  --sev-high: #c2410c;
-  --sev-medium: #9a5b05;
-  --sev-low: #3f7366;
-  --sev-unknown: #6b7280;
+  --sev-critical-soft: #fce9ee;
+  --sev-high: #b93d0b;
+  --sev-high-soft: #fdede4;
+  --sev-medium: #8f5404;
+  --sev-medium-soft: #fbf0dc;
+  --sev-low: #3b6d61;
+  --sev-low-soft: #e5f0ec;
+  --sev-unknown: #5f6672;
+  --sev-unknown-soft: #eeeff1;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --paper: #101318;
-    --surface: #181c23;
-    --surface-2: #1e232c;
-    --ink: #e6e9ef;
-    --muted: #9aa3b2;
-    --rule: #2d333e;
-    --brand: #8098ff;
+    --canvas: #0c0d0f;
+    --paper: #141518;
+    --surface: #1c1d21;
+    --sunken: #24262b;
+    --surface-2: #24262b;
+    --ink: #eceae6;
+    --muted: #a6a29b;
+    --rule: #2e3036;
+    --brand: #8ea2ff;
     --brand-ink: #0d1230;
-    --brand-soft: #222b4d;
-    --ok: #5cc795;
-    --danger: #ff7080;
+    --brand-soft: #232a47;
+    --action: #eceae6;
+    --action-ink: #141518;
+    --ok: #62c998;
+    --ok-soft: #16301f;
+    --danger: #ff7a88;
     --danger-soft: #3a1a20;
-    --sev-critical: #ff6482;
-    --sev-high: #ff8e52;
-    --sev-medium: #e5b44a;
-    --sev-low: #86c2b0;
-    --sev-unknown: #a0a7b3;
+    --sev-critical: #ff7090;
+    --sev-critical-soft: #3a1620;
+    --sev-high: #ff9663;
+    --sev-high-soft: #3a2014;
+    --sev-medium: #e8b955;
+    --sev-medium-soft: #352a12;
+    --sev-low: #8cc7b6;
+    --sev-low-soft: #17302a;
+    --sev-unknown: #aab0bb;
+    --sev-unknown-soft: #2a2d33;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --paper: #101318;
-  --surface: #181c23;
-  --surface-2: #1e232c;
-  --ink: #e6e9ef;
-  --muted: #9aa3b2;
-  --rule: #2d333e;
-  --brand: #8098ff;
+  --canvas: #0c0d0f;
+  --paper: #141518;
+  --surface: #1c1d21;
+  --sunken: #24262b;
+  --surface-2: #24262b;
+  --ink: #eceae6;
+  --muted: #a6a29b;
+  --rule: #2e3036;
+  --brand: #8ea2ff;
   --brand-ink: #0d1230;
-  --brand-soft: #222b4d;
-  --ok: #5cc795;
-  --danger: #ff7080;
+  --brand-soft: #232a47;
+  --action: #eceae6;
+  --action-ink: #141518;
+  --ok: #62c998;
+  --ok-soft: #16301f;
+  --danger: #ff7a88;
   --danger-soft: #3a1a20;
-  --sev-critical: #ff6482;
-  --sev-high: #ff8e52;
-  --sev-medium: #e5b44a;
-  --sev-low: #86c2b0;
-  --sev-unknown: #a0a7b3;
+  --sev-critical: #ff7090;
+  --sev-critical-soft: #3a1620;
+  --sev-high: #ff9663;
+  --sev-high-soft: #3a2014;
+  --sev-medium: #e8b955;
+  --sev-medium-soft: #352a12;
+  --sev-low: #8cc7b6;
+  --sev-low-soft: #17302a;
+  --sev-unknown: #aab0bb;
+  --sev-unknown-soft: #2a2d33;
   color-scheme: dark;
 }
 
+/* Landing page motion (always behind motion-safe: stops for reduced motion). */
+@theme {
+  --animate-spin-slow: spin 90s linear infinite;
+}
+
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-sunken: var(--sunken);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-rule: var(--rule);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-sev-critical: var(--sev-critical);
+  --color-sev-critical-soft: var(--sev-critical-soft);
   --color-sev-high: var(--sev-high);
+  --color-sev-high-soft: var(--sev-high-soft);
   --color-sev-medium: var(--sev-medium);
+  --color-sev-medium-soft: var(--sev-medium-soft);
   --color-sev-low: var(--sev-low);
+  --color-sev-low-soft: var(--sev-low-soft);
   --color-sev-unknown: var(--sev-unknown);
+  --color-sev-unknown-soft: var(--sev-unknown-soft);
 
-  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Martian Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
 
 @layer base {
   body {
     @apply bg-paper text-ink font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.5;
   }
 
-  /* Package names, versions and advisory ids: Martian Mono, slightly narrowed. */
-  code,
-  .font-mono {
-    font-stretch: 87.5%;
-  }
-
-  /* Martian Mono is large for its size; scale inline code to sit with the text around it. */
+  /* Package names, versions and advisory ids use Geist Mono; scale inline code to sit with the text around it. */
   code {
-    font-size: 0.85em;
+    font-size: 0.9em;
   }
 
   :focus-visible {
     outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
+
 }
+

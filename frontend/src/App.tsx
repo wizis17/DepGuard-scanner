@@ -1,10 +1,14 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { RequireAuth, SignedOutOnly } from './auth/guards'
 import { AppLayout } from './components/AppLayout'
+import { PublicLayout } from './components/PublicLayout'
 import { HistoryPage } from './pages/HistoryPage'
+import { LandingPage } from './pages/LandingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProjectPage } from './pages/ProjectPage'
 import { ProjectsPage } from './pages/ProjectsPage'
+import { SamplePage } from './pages/SamplePage'
+import { ScanPage } from './pages/ScanPage'
 import { SignInPage } from './pages/SignInPage'
 import { SignUpPage } from './pages/SignUpPage'
 
@@ -22,11 +26,15 @@ export default function App() {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId" element={<ProjectPage />} />
           <Route path="/projects/:projectId/history" element={<HistoryPage />} />
+          <Route path="/scans/:scanId" element={<ScanPage />} />
         </Route>
       </Route>
 
-      {/* The public landing page (wireframe 01) is week 12; until then / opens the app. */}
-      <Route path="/" element={<Navigate to="/projects" replace />} />
+      {/* Public pages, for anyone (tracker 12.3, wireframe 01). */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/sample" element={<SamplePage />} />
+      </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

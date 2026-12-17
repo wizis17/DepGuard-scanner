@@ -96,6 +96,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
             isDirect: d.isDirect,
             isDev: d.isDev,
             lockfilePath: d.path,
+            requiredBy: d.requiredBy,
           })),
         });
         return toScan(scan);

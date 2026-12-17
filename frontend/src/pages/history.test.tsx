@@ -254,7 +254,7 @@ describe('scan history (/projects/:projectId/history, tracker 11.2)', () => {
     const user = renderAt(`/projects/${projectId}`)
     await screen.findByRole('heading', { name: 'shop-api', level: 1 })
 
-    await user.click(screen.getByRole('link', { name: 'Scan history' }))
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Scan history' }))
     await screen.findByRole('heading', { name: 'Scan history', level: 1 })
     await user.click(screen.getByRole('link', { name: 'New scan' }))
 

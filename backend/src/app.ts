@@ -4,6 +4,7 @@ import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { createAuthRouter, type AuthOptions } from "./modules/auth/auth.routes.js";
 import { createProjectsRouter, type ProjectsOptions } from "./modules/projects/projects.routes.js";
+import { createFindingsRouter } from "./modules/scans/findings.routes.js";
 import { createScansRouter, type ScansOptions } from "./modules/scans/scans.routes.js";
 
 export interface AppOptions {
@@ -30,6 +31,7 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans }: AppOpt
   app.use("/api/auth", createAuthRouter(auth));
   app.use("/api/projects", createProjectsRouter(projects, auth.tokens));
   app.use("/api/scans", createScansRouter(scans, auth.tokens));
+  app.use("/api/findings", createFindingsRouter(scans, auth.tokens));
 
   // Liveness: the process is up.
   app.get("/api/health", (_req, res) => {

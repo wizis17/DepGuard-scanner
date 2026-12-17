@@ -179,6 +179,35 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       return json(200, { scans })
     },
     'GET /api/scans/:id/compare': () => (session ? notFound() : signInRequired()),
+    // Tracker 12.1. A scan with no packages or findings; page tests that need them override these.
+    'GET /api/scans/:id': (_body, { id }) => {
+      if (!session) return signInRequired()
+      const owner = [...projects.values()].find((p) => p.ownerId === session!.id && p.scans.some((s) => s.id === id))
+      const scan = owner?.scans.find((s) => s.id === id)
+      if (!owner || !scan) return notFound()
+      return json(200, {
+        scan: {
+          id: scan.id,
+          projectId: owner.id,
+          projectName: owner.name,
+          status: scan.status,
+          sourceFileName: scan.sourceFileName,
+          createdAt: scan.createdAt,
+          completedAt: scan.completedAt,
+          errorMessage: null,
+          packages: { total: 0, direct: 0, unchecked: 0, skipped: 0 },
+          severityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+          findingCount: scan.findingCount,
+        },
+      })
+    },
+    // Tracker 12.2. Page tests that open a finding override this.
+    'GET /api/findings/:id': () => (session ? notFound() : signInRequired()),
+    'GET /api/scans/:id/findings': (_body, { id }) => {
+      if (!session) return signInRequired()
+      const known = [...projects.values()].some((p) => p.ownerId === session!.id && p.scans.some((s) => s.id === id))
+      return known ? json(200, { findings: [] }) : notFound()
+    },
     'POST /api/projects/:id/scans': async ({ lockfile, manifest }, { id }) => {
       if (!session) return signInRequired()
       const project = mine(id!)
@@ -280,6 +309,9 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     },
     projectIds() {
       return [...projects.keys()]
+    },
+    scanIds(projectId: string) {
+      return projects.get(projectId)?.scans.map((s) => s.id) ?? []
     },
     scanFileNames(projectId: string) {
       return projects.get(projectId)?.scans.map((s) => s.sourceFileName) ?? []
