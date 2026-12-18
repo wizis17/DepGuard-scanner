@@ -11,6 +11,7 @@ export interface DependencyRow {
   uncheckedReason: string | null;
 }
 
+import type { ScanSummary } from "../projects/project-store.js";
 import type { PathStep } from "./dependency-paths.js";
 
 /** The database's `Severity` enum, most severe first (guide §11). */
@@ -83,6 +84,12 @@ export interface FindingDetail extends FindingRow {
   pathsRecorded: boolean;
 }
 
+/** What "Scan again" gives back (tracker 12.4, D39). */
+export type RescanResult =
+  | { ok: true; scan: ScanSummary }
+  /** The earlier scan is still queued or running; its packages are saved, but there is nothing to re-check yet. */
+  | { ok: false; reason: "in-progress" };
+
 /** Like ProjectStore: every method takes the signed-in user's id and only sees that user's data. */
 export interface ScanStore {
   /** The scan's packages in display order (see compareDependencies); null if the scan isn't the user's. */
@@ -93,6 +100,11 @@ export interface ScanStore {
   listFindings(scanId: string, userId: string, severities?: Severity[]): Promise<FindingRow[] | null>;
   /** One finding with its advisory details and paths; null if it isn't the user's. */
   getFinding(findingId: string, userId: string): Promise<FindingDetail | null>;
+  /**
+   * Queues a new scan (PENDING) of the same project with the scan's saved packages, skipped entries and
+   * warnings (D39); nothing else is copied. null if the scan isn't the user's.
+   */
+  rescan(scanId: string, userId: string): Promise<RescanResult | null>;
 }
 
 /** The advisory's page on osv.dev. */

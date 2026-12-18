@@ -37,6 +37,7 @@ export type ApiFailure =
   | { kind: 'invalid'; details: FieldError[] } // 400
   | { kind: 'signed-out' } // 401: the session expired or was never there
   | { kind: 'not-found' } // 404: missing, or someone else's (the API doesn't say which)
+  | { kind: 'conflict' } // 409: the thing isn't in a state that allows this (e.g. a scan that is still running)
   | { kind: 'unavailable' } // network error or anything else
 
 export type ApiResult<T> = { ok: true; value: T } | ({ ok: false } & ApiFailure)
@@ -63,6 +64,8 @@ async function request<T>(
       return { ok: false, kind: 'signed-out' }
     case 404:
       return { ok: false, kind: 'not-found' }
+    case 409:
+      return { ok: false, kind: 'conflict' }
     default:
       return { ok: false, kind: 'unavailable' }
   }
@@ -241,6 +244,11 @@ const scanUrl = (id: string) => `/api/scans/${encodeURIComponent(id)}`
 
 export function getScan(scanId: string, fetchImpl: typeof fetch = fetch) {
   return request(fetchImpl, scanUrl(scanId), undefined, (body) => body.scan as ScanDetail)
+}
+
+/** "Scan again" (D39): queues a new scan of the saved packages of `scanId`; the new scan is in the answer. */
+export function rescan(scanId: string, fetchImpl: typeof fetch = fetch) {
+  return request(fetchImpl, `${scanUrl(scanId)}/rescan`, { method: 'POST' }, (body) => body.scan as ScanSummary)
 }
 
 export function listFindings(scanId: string, fetchImpl: typeof fetch = fetch) {

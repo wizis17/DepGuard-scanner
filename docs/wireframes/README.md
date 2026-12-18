@@ -63,7 +63,7 @@ These also appear in guide Appendix A, under open decisions.
 | --- | --- | --- |
 | "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). The built pages have no GitHub button or "or" divider | — |
 | Live scan steps on screen 5 | **Decided 2026-12-15: status only** (guide D38) | — |
-| "Scan again" | **Decided 2026-12-15: re-check an earlier scan's saved packages** against today's OSV data (guide D39, tracker 12.4) | — |
+| "Scan again" | **Decided 2026-12-15: re-check an earlier scan's saved packages** against today's OSV data (guide D39, tracker 12.4). Built 2026-12-18: a dark "Scan again" button on the results page and on a failed scan | — |
 | Dependency path ("Comes from") | **Decided 2026-12-15: the parser records who requires each package** (guide D40), at the start of 12.2 | — |
 
 ## Sample data

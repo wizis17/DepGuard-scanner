@@ -207,6 +207,20 @@ export function createMemoryProjectStore() {
       }
       return null;
     },
+    async rescan(scanId, userId) {
+      const source = myScan(scanId, userId);
+      if (!source) return null;
+      const { summary: earlier } = summaryOf(scanId);
+      if (earlier.status === "PENDING" || earlier.status === "RUNNING") return { ok: false, reason: "in-progress" };
+      // Like an upload of the same packages: nothing checked yet, no findings.
+      const scan = await store.addScan(source.projectId, rows.get(source.projectId)!.userId, {
+        sourceFileName: earlier.sourceFileName,
+        dependencies: source.dependencies.map(({ name, version, isDirect, isDev, path, requiredBy }) => ({ name, version, isDirect, isDev, path, requiredBy })),
+        skipped: source.skipped,
+        warnings: source.warnings,
+      });
+      return { ok: true, scan: scan! };
+    },
     async listFindings(scanId, userId, severities) {
       if (!myScan(scanId, userId)) return null;
       return findingRows(scanId)

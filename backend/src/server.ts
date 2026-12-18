@@ -29,6 +29,8 @@ const runner = createScanRunner({
   logWarning: (message) => console.warn("Scan run:", message),
 });
 
+const startScan = runInBackground(runner, logError);
+
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   checkDb: checkDatabase,
@@ -43,12 +45,13 @@ const app = createApp({
     store: createPrismaProjectStore(prisma),
     ownership,
     history,
-    startScan: runInBackground(runner, logError),
+    startScan,
   },
   scans: {
     store: createPrismaScanStore(prisma),
     ownership,
     history,
+    startScan,
   },
 });
 

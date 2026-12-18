@@ -12,10 +12,13 @@ export interface ScansOptions {
   store: ScanStore;
   ownership: OwnershipStore;
   history: HistoryStore;
+  /** Starts a queued scan in the background (D36); the same function the upload uses. */
+  startScan: (scanId: string) => void;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NEEDS_OTHER_SCAN = { field: "with", message: "Choose another scan of this project to compare with." };
+const STILL_RUNNING = "This scan hasn't finished yet. Wait for it to end, then scan again.";
 const BAD_SEVERITY = { field: "severity", message: "Use CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN, separated by commas." };
 
 /** `?severity=high,critical` → the groups asked for; undefined when not given; null when it can't be read. */
@@ -27,7 +30,7 @@ function readSeverities(value: unknown): Severity[] | undefined | null {
 }
 
 /** Guide §15 scan endpoints. Every route needs a session and ownership of :scanId. */
-export function createScansRouter({ store, ownership, history }: ScansOptions, tokens: SessionTokens) {
+export function createScansRouter({ store, ownership, history, startScan }: ScansOptions, tokens: SessionTokens) {
   const router = Router();
   router.use(requireAuth(tokens));
   const owned = requireOwner(ownership, "scan", "scanId");
@@ -37,6 +40,16 @@ export function createScansRouter({ store, ownership, history }: ScansOptions, t
     const scan = await store.getScan(req.params.scanId as string, res.locals.userId!);
     if (!scan) return void res.status(404).json({ error: "Not found" }); // deleted since the check
     res.json({ scan });
+  });
+
+  // Tracker 12.4 (D39): "Scan again" re-checks the scan's saved packages against today's OSV data.
+  router.post("/:scanId/rescan", owned, async (req, res) => {
+    const result = await store.rescan(req.params.scanId as string, res.locals.userId!);
+    if (!result) return void res.status(404).json({ error: "Not found" }); // deleted since the check
+    if (!result.ok) return void res.status(409).json({ error: STILL_RUNNING });
+    res.status(202).json({ scan: result.scan });
+    // After the 202 is on its way: the browser follows the new scan's status on its page.
+    startScan(result.scan.id);
   });
 
   router.get("/:scanId/findings", owned, async (req, res) => {

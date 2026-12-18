@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { z } from "zod";
 import { advisorySeverity } from "../matcher/severity.js";
 import { OsvRecordSchema } from "../osv/osv-client.js";
@@ -125,6 +125,37 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         severityCounts,
         findingCount: scan._count.findings,
       };
+    },
+
+    async rescan(scanId, userId) {
+      // One transaction, like an upload: a scan is never saved with only some of its packages.
+      return prisma.$transaction(async (tx) => {
+        const source = await tx.scan.findFirst({
+          where: { id: scanId, project: { userId } },
+          select: {
+            projectId: true,
+            status: true,
+            sourceFileName: true,
+            skippedEntries: true,
+            manifestWarnings: true,
+            dependencies: { select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true, requiredBy: true } },
+          },
+        });
+        if (!source) return null;
+        if (source.status === "PENDING" || source.status === "RUNNING") return { ok: false, reason: "in-progress" } as const;
+        const scan = await tx.scan.create({
+          data: {
+            projectId: source.projectId,
+            sourceFileName: source.sourceFileName,
+            skippedEntries: source.skippedEntries as Prisma.InputJsonValue,
+            manifestWarnings: source.manifestWarnings as Prisma.InputJsonValue,
+          },
+          select: { id: true, status: true, sourceFileName: true, createdAt: true, completedAt: true },
+        });
+        // Not copied: uncheckedReason, findings. The scan run decides both again, from today's OSV data.
+        await tx.dependency.createMany({ data: source.dependencies.map((d) => ({ ...d, scanId: scan.id })) });
+        return { ok: true, scan: { ...scan, findingCount: 0 } } as const;
+      });
     },
 
     async listFindings(scanId, userId, severities) {

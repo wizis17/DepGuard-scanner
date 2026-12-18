@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createProject, deleteProject, getProject, listProjects, startScan, updateProject } from './projects'
+import { createProject, deleteProject, getProject, listProjects, rescan, startScan, updateProject } from './projects'
 
 const project = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -167,5 +167,35 @@ describe('deleteProject', () => {
     const fetchMock = fetchReturning(new Response(null, { status: 204 }))
     expect(await deleteProject(project.id, fetchMock)).toEqual({ ok: true, value: null })
     expect(fetchMock).toHaveBeenCalledWith(`/api/projects/${project.id}`, { method: 'DELETE' })
+  })
+})
+
+describe('rescan (tracker 12.4)', () => {
+  const scanId = '44444444-4444-4444-8444-444444444444'
+  const queued = { id: '55555555-5555-4555-8555-555555555555', status: 'PENDING', sourceFileName: 'package-lock.json', createdAt: '2026-12-18T09:00:00.000Z', completedAt: null, findingCount: 0 }
+
+  it('posts to the scan and returns the new queued scan on 202', async () => {
+    const fetchMock = fetchReturning(json(202, { scan: queued }))
+
+    expect(await rescan(scanId, fetchMock)).toEqual({ ok: true, value: queued })
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(`/api/scans/${scanId}/rescan`)
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeUndefined()
+  })
+
+  it('tells the failures apart: signed out, gone, still running, unavailable', async () => {
+    expect(await rescan(scanId, fetchReturning(json(401, { error: 'Sign in required' })))).toEqual({ ok: false, kind: 'signed-out' })
+    expect(await rescan(scanId, fetchReturning(json(404, { error: 'Not found' })))).toEqual({ ok: false, kind: 'not-found' })
+    expect(await rescan(scanId, fetchReturning(json(409, { error: 'busy' })))).toEqual({ ok: false, kind: 'conflict' })
+    expect(await rescan(scanId, fetchReturning(json(500, {})))).toEqual({ ok: false, kind: 'unavailable' })
+    expect(await rescan(scanId, fetchReturning('network-error'))).toEqual({ ok: false, kind: 'unavailable' })
+  })
+
+  it('encodes the id, so a crafted one cannot change the path', async () => {
+    const fetchMock = fetchReturning(json(202, { scan: queued }))
+    await rescan('a/../b', fetchMock)
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('/api/scans/a%2F..%2Fb/rescan')
   })
 })

@@ -81,7 +81,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
     }
     if (result.kind === 'signed-out') return onSignedOut()
     if (result.kind === 'not-found') return onProjectGone()
-    if (result.kind === 'unavailable') return setFormError("Can't reach DepGuard.")
+    if (result.kind !== 'invalid') return setFormError("Can't reach DepGuard.") // unavailable (an upload has no 409)
 
     const next: Partial<Record<Slot, string>> = {}
     for (const { field, message } of result.details) {
