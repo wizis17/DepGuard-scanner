@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeServer } from '../test/fake-server'
 import { renderAt } from '../test/render-app'
@@ -191,5 +191,137 @@ describe('scan results (/scans/:scanId, tracker 12.1)', () => {
     await user.click(within(await screen.findByRole('table', { name: 'Scans of shop-api' })).getByRole('link', { name: '1 Dec 2026, 14:32' }))
     expect(await screen.findByRole('table', { name: 'Findings' })).toBeInTheDocument()
     expect(server.requests).toContain(`GET /api/scans/${server.scanIds(projectId)[0]}/findings`)
+  })
+})
+
+describe('Scan again (tracker 12.4, D39)', () => {
+  const NEW_SCAN = '33333333-3333-4333-8333-333333333333'
+  const queued = (server: Server) =>
+    server.json(202, {
+      scan: { id: NEW_SCAN, status: 'PENDING', sourceFileName: 'package-lock.json', createdAt: '2026-12-18T09:00:00Z', completedAt: null, findingCount: 0 },
+    })
+  const scanAgain = () => screen.getByRole('button', { name: 'Scan again' })
+
+  /** shop-api with one scan, and a backend that queues the new scan when asked. */
+  function serverThatQueuesTheNewScan(status: Status = 'COMPLETED') {
+    const built = serverWith(status)
+    built.server.override('POST /api/scans/:id/rescan', () => queued(built.server))
+    return built
+  }
+
+  it('is the page\'s main action on a finished scan, and "New scan" stays as the way to upload another file', async () => {
+    const { scanId } = serverThatQueuesTheNewScan('PARTIAL')
+    const user = await openResults(scanId)
+
+    expect(scanAgain()).toHaveClass('bg-action')
+    const upload = screen.getByRole('link', { name: 'New scan' })
+    expect(upload).not.toHaveClass('bg-action')
+    await user.click(upload)
+    expect(await screen.findByRole('region', { name: 'Start a scan' })).toBeInTheDocument()
+  })
+
+  it('asks for a new scan of the saved packages and follows it on its own page', async () => {
+    const { server, scanId } = serverThatQueuesTheNewScan()
+    const user = await openResults(scanId)
+    // The new scan's page: the same project, now queued.
+    server.override('GET /api/scans/:id', (_body, { id }) =>
+      server.json(200, {
+        scan: {
+          id,
+          projectId: server.projectIds()[0]!,
+          projectName: 'shop-api',
+          status: 'PENDING',
+          sourceFileName: 'package-lock.json',
+          createdAt: '2026-12-18T09:00:00Z',
+          completedAt: null,
+          errorMessage: null,
+          packages: { total: 142, direct: 9, unchecked: 0, skipped: 0 },
+          severityCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 },
+          findingCount: 0,
+        },
+      }),
+    )
+
+    await user.click(scanAgain())
+
+    expect(await screen.findByRole('heading', { name: 'Scanning shop-api', level: 1 })).toBeInTheDocument()
+    expect(server.requests).toContain(`POST /api/scans/${scanId}/rescan`)
+    expect(server.requests).toContain(`GET /api/scans/${NEW_SCAN}`)
+    expect(screen.queryByRole('button', { name: 'Scan again' })).not.toBeInTheDocument()
+  })
+
+  it('shows that it is working and can\'t be sent twice', async () => {
+    const { server, scanId } = serverWith('COMPLETED')
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    server.override('POST /api/scans/:id/rescan', async () => {
+      await gate
+      return queued(server)
+    })
+    const user = await openResults(scanId)
+
+    await user.click(scanAgain())
+
+    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Starting…' }))
+    release()
+    await waitFor(() => expect(server.requests).toContain(`GET /api/scans/${NEW_SCAN}`)) // its own page opened
+    expect(server.requests.filter((r) => r.startsWith('POST') && r.endsWith('/rescan'))).toHaveLength(1)
+  })
+
+  it('says so when the scan can\'t be started, and lets you try again', async () => {
+    const { server, scanId } = serverWith('COMPLETED')
+    server.override('POST /api/scans/:id/rescan', () => 'network-error')
+    const user = await openResults(scanId)
+
+    await user.click(scanAgain())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't start the scan")
+    expect(scanAgain()).toBeEnabled()
+    server.override('POST /api/scans/:id/rescan', () => queued(server))
+    await user.click(scanAgain())
+    await waitFor(() => expect(server.requests).toContain(`GET /api/scans/${NEW_SCAN}`))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says when the scan is gone, or still running on the server', async () => {
+    const { server, scanId } = serverWith('COMPLETED')
+    const user = await openResults(scanId)
+
+    server.override('POST /api/scans/:id/rescan', () => server.json(404, { error: 'Not found' }))
+    await user.click(scanAgain())
+    expect(await screen.findByRole('alert')).toHaveTextContent('This scan no longer exists')
+
+    server.override('POST /api/scans/:id/rescan', () => server.json(409, { error: 'busy' }))
+    await user.click(scanAgain())
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("hasn't finished yet"))
+  })
+
+  it('is offered on a failed scan, next to uploading the lockfile again, and only once', async () => {
+    const { server, scanId } = serverThatQueuesTheNewScan('FAILED')
+    const user = await openResults(scanId)
+
+    expect(screen.getAllByRole('button', { name: 'Scan again' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Upload the lockfile again' })).toBeInTheDocument()
+    await user.click(scanAgain())
+    expect(server.requests).toContain(`POST /api/scans/${scanId}/rescan`)
+  })
+
+  it('is not offered while the scan is queued or running', async () => {
+    const { scanId } = serverWith('RUNNING')
+    renderAt(`/scans/${scanId}`)
+    await screen.findByRole('heading', { name: 'Scanning shop-api', level: 1 })
+
+    expect(screen.queryByRole('button', { name: 'Scan again' })).not.toBeInTheDocument()
+  })
+
+  it('sends you to sign in if the session expired', async () => {
+    const { server, scanId } = serverWith('COMPLETED')
+    const user = await openResults(scanId)
+    server.override('POST /api/scans/:id/rescan', () => server.json(401, { error: 'Sign in required' }))
+
+    await user.click(scanAgain())
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 })

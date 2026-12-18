@@ -201,6 +201,17 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
         },
       })
     },
+    // Tracker 12.4: a new queued scan with the same file name, like the backend's "Scan again".
+    'POST /api/scans/:id/rescan': (_body, { id }) => {
+      if (!session) return signInRequired()
+      const project = [...projects.values()].find((p) => p.ownerId === session!.id && p.scans.some((s) => s.id === id))
+      const earlier = project?.scans.find((s) => s.id === id)
+      if (!project || !earlier) return notFound()
+      if (earlier.status === 'PENDING' || earlier.status === 'RUNNING') return json(409, { error: "This scan hasn't finished yet. Wait for it to end, then scan again." })
+      const scan: FakeScan = { id: nextId(), status: 'PENDING', sourceFileName: earlier.sourceFileName, createdAt: new Date().toISOString(), completedAt: null, findingCount: 0 }
+      project.scans.unshift(scan)
+      return json(202, { scan })
+    },
     // Tracker 12.2. Page tests that open a finding override this.
     'GET /api/findings/:id': () => (session ? notFound() : signInRequired()),
     'GET /api/scans/:id/findings': (_body, { id }) => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { getScan, listFindings, type Finding, type ScanDetail } from '../api/projects'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { getScan, listFindings, rescan, type Finding, type ScanDetail } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { card, pageSummary, pageTitle, primaryButton, secondaryButton } from '../components/button-styles'
 import { useCurrentProject } from '../components/current-project'
@@ -67,6 +67,15 @@ function StatusPill({ scan }: { scan: ScanDetail }) {
   )
 }
 
+/** The page's main action once a scan has ended (style guide §7): the dark button. */
+function ScanAgainButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={primaryButton} disabled={busy} onClick={onClick}>
+      {busy ? 'Starting…' : 'Scan again'}
+    </button>
+  )
+}
+
 /** Breadcrumb on the left, the page's main action on the right (style guide §7). */
 function TopRow({ scan, action }: { scan: ScanDetail; action?: React.ReactNode }) {
   return (
@@ -77,6 +86,12 @@ function TopRow({ scan, action }: { scan: ScanDetail; action?: React.ReactNode }
   )
 }
 
+const scanAgainFailure = {
+  'not-found': 'This scan no longer exists.',
+  conflict: "This scan hasn't finished yet. Wait for it to end, then scan again.",
+  unavailable: "Can't start the scan. Check your connection and try again.",
+} as const
+
 /** /scans/:scanId — the scan while it runs (wireframe 5, status only, D38), then its results (wireframe 6, tracker 12.1). */
 export function ScanPage() {
   const { scanId = '' } = useParams()
@@ -85,6 +100,18 @@ export function ScanPage() {
   const [params, setParams] = useSearchParams()
   const findingId = params.get('finding')
   const closeFinding = useCallback(() => setParams({}), [setParams])
+  const navigate = useNavigate()
+  // "Scan again" (tracker 12.4, D39): a new scan of this scan's saved packages, followed on its own page.
+  // Kept with the scan it is about, so it isn't shown on the page of another scan.
+  const [attempt, setAttempt] = useState<{ scanId: string; busy: boolean; error: string | null }>({ scanId: '', busy: false, error: null })
+  const again = attempt.scanId === scanId ? attempt : { busy: false, error: null }
+  const scanAgain = useCallback(async () => {
+    setAttempt({ scanId, busy: true, error: null })
+    const result = await rescan(scanId)
+    if (result.ok) return navigate(`/scans/${encodeURIComponent(result.value.id)}`)
+    if (result.kind === 'signed-out') return sessionEnded()
+    setAttempt({ scanId, busy: false, error: result.kind === 'invalid' ? scanAgainFailure.unavailable : scanAgainFailure[result.kind] })
+  }, [scanId, navigate, sessionEnded])
   // The sidebar shows this scan's project (style guide §7).
   useCurrentProject(load.status === 'ready' ? { id: load.scan.projectId, name: load.scan.projectName } : null)
 
@@ -183,11 +210,15 @@ export function ScanPage() {
       <TopRow
         scan={scan}
         action={
-          <Link to={projectUrl} className={primaryButton}>
-            <span aria-hidden="true">+</span> New scan
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={projectUrl} className={secondaryButton}>
+              <span aria-hidden="true">+</span> New scan
+            </Link>
+            {scan.status !== 'FAILED' && <ScanAgainButton busy={again.busy} onClick={scanAgain} />}
+          </div>
         }
       />
+      {again.error && <FormAlert title="Couldn't scan again.">{again.error}</FormAlert>}
       <div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className={pageTitle}>{scan.projectName}</h1>
@@ -208,9 +239,12 @@ export function ScanPage() {
         <div className={`${card} grid gap-3 px-5 py-4`}>
           <p className="font-semibold">The scan stopped</p>
           <p>{scan.errorMessage ?? 'The scan could not finish.'}</p>
-          <Link to={projectUrl} className={linkClass}>
-            Upload the lockfile again
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <ScanAgainButton busy={again.busy} onClick={scanAgain} />
+            <Link to={projectUrl} className={linkClass}>
+              Upload the lockfile again
+            </Link>
+          </div>
         </div>
       ) : (
         <ScanResults scan={scan} findings={findings} />

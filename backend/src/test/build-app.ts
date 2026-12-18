@@ -13,6 +13,7 @@ export function buildTestApp(overrides: Partial<AppOptions> = {}) {
   const memory = createMemoryUserStore();
   const projects = createMemoryProjectStore();
   const started: string[] = [];
+  const startScan = (scanId: string) => void started.push(scanId);
   const options: AppOptions = {
     corsOrigin: "http://localhost:5173",
     checkDb: async () => {},
@@ -27,9 +28,9 @@ export function buildTestApp(overrides: Partial<AppOptions> = {}) {
       store: projects.store,
       ownership: projects.ownership,
       history: projects.history,
-      startScan: (scanId) => void started.push(scanId),
+      startScan,
     },
-    scans: { store: projects.scans, ownership: projects.ownership, history: projects.history },
+    scans: { store: projects.scans, ownership: projects.ownership, history: projects.history, startScan },
     ...overrides,
   };
   return { app: createApp(options), users: memory.users, options, projects, started };

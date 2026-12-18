@@ -80,4 +80,56 @@ describe.skipIf(!url)("Prisma scan store (real database)", () => {
     expect(await scans.listDependencies(scanId, bob)).toBeNull();
     expect(await scans.listDependencies(randomUUID(), alice)).toBeNull();
   });
+
+  describe("rescan (tracker 12.4, D39)", () => {
+    it("copies the packages with their paths, skipped entries and warnings, but not what the scan run decided", async () => {
+      const projects = createPrismaProjectStore(prisma);
+      const project = await projects.create(alice, { name: "again", description: null });
+      const source = (await projects.addScan(project.id, alice, {
+        sourceFileName: "package-lock.json",
+        dependencies: [
+          { name: "a", version: "1.0.0", isDirect: true, isDev: false, path: "node_modules/a", requiredBy: [""] },
+          { name: "b", version: "2.0.0", isDirect: false, isDev: true, path: "node_modules/b", requiredBy: ["node_modules/a"] },
+        ],
+        skipped: [{ path: "node_modules/c", reason: "not from the npm registry" }],
+        warnings: [{ package: "a", message: "out of date" }],
+      }))!;
+      await prisma.scan.update({ where: { id: source.id }, data: { status: "PARTIAL" } });
+      await prisma.dependency.updateMany({ where: { scanId: source.id, packageName: "b" }, data: { uncheckedReason: "OSV answered HTTP 503" } });
+
+      const result = await scans.rescan(source.id, alice);
+
+      expect(result).toEqual({
+        ok: true,
+        scan: { id: expect.any(String), status: "PENDING", sourceFileName: "package-lock.json", createdAt: expect.any(Date), completedAt: null, findingCount: 0 },
+      });
+      const made = await prisma.scan.findUnique({ where: { id: (result as { scan: { id: string } }).scan.id }, include: { dependencies: true } });
+      expect(made).toMatchObject({
+        projectId: project.id,
+        skippedEntries: [{ path: "node_modules/c", reason: "not from the npm registry" }],
+        manifestWarnings: [{ package: "a", message: "out of date" }],
+      });
+      expect(made!.dependencies.map((d) => [d.packageName, d.version, d.isDirect, d.isDev, d.lockfilePath, d.requiredBy, d.uncheckedReason]).sort()).toEqual([
+        ["a", "1.0.0", true, false, "node_modules/a", [""], null],
+        ["b", "2.0.0", false, true, "node_modules/b", ["node_modules/a"], null],
+      ]);
+      expect(await prisma.dependency.count({ where: { scanId: source.id } })).toBe(2); // the earlier scan is untouched
+    });
+
+    it("refuses a scan that is still queued or running, and returns null for another user's scan", async () => {
+      const projects = createPrismaProjectStore(prisma);
+      const project = await projects.create(alice, { name: "busy", description: null });
+      const queued = (await projects.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: [] }))!;
+
+      expect(await scans.rescan(queued.id, alice)).toEqual({ ok: false, reason: "in-progress" });
+      await prisma.scan.update({ where: { id: queued.id }, data: { status: "RUNNING" } });
+      expect(await scans.rescan(queued.id, alice)).toEqual({ ok: false, reason: "in-progress" });
+      expect(await prisma.scan.count({ where: { projectId: project.id } })).toBe(1);
+
+      await prisma.scan.update({ where: { id: queued.id }, data: { status: "COMPLETED" } });
+      expect(await scans.rescan(queued.id, bob)).toBeNull();
+      expect(await scans.rescan(randomUUID(), alice)).toBeNull();
+      expect(await prisma.scan.count({ where: { projectId: project.id } })).toBe(1);
+    });
+  });
 });
