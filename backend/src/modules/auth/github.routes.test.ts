@@ -35,7 +35,7 @@ describe("GitHub sign-in (tracker 13.3, D48)", () => {
     it("says so, and has no GitHub routes", async () => {
       const { app } = buildTestApp();
 
-      expect((await request(app).get("/api/auth/providers").expect(200)).body).toEqual({ github: false });
+      expect((await request(app).get("/api/auth/providers").expect(200)).body).toEqual({ github: false, githubConnect: false });
       for (const path of ["/api/auth/github", "/api/auth/github/callback?code=c&state=s"]) {
         const res = await request(app).get(path);
         expect(res.status).toBe(404);
@@ -46,7 +46,7 @@ describe("GitHub sign-in (tracker 13.3, D48)", () => {
 
   it("says GitHub is available when it is set up", async () => {
     const { app } = appWith();
-    expect((await request(app).get("/api/auth/providers").expect(200)).body).toEqual({ github: true });
+    expect((await request(app).get("/api/auth/providers").expect(200)).body).toEqual({ github: true, githubConnect: false });
   });
 
   it("sends the browser to GitHub with a one-time state, kept in a short-lived cookie", async () => {

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { EnvSchema } from "./env-schema.js";
 
@@ -30,4 +31,24 @@ describe("environment settings for GitHub sign-in (tracker 13.3, D48)", () => {
       expect(EnvSchema.safeParse({ ...base, GITHUB_CALLBACK_URL: url }).success).toBe(false);
     },
   );
+});
+
+describe("environment setting for stored GitHub tokens (tracker 13.4, D49)", () => {
+  it("treats a blank GITHUB_TOKEN_KEY as not set", () => {
+    expect(EnvSchema.parse({ ...base, GITHUB_TOKEN_KEY: "" }).GITHUB_TOKEN_KEY).toBeUndefined();
+  });
+
+  it("accepts 32 random bytes in base64", () => {
+    const key = randomBytes(32).toString("base64");
+    expect(EnvSchema.parse({ ...base, GITHUB_TOKEN_KEY: key }).GITHUB_TOKEN_KEY).toBe(key);
+  });
+
+  it("refuses a key that isn't 32 bytes", () => {
+    const parsed = EnvSchema.safeParse({ ...base, GITHUB_TOKEN_KEY: "short" });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((i) => i.message)).toContain(
+      "GITHUB_TOKEN_KEY must be 32 random bytes in base64 (see backend/.env.example)",
+    );
+  });
 });

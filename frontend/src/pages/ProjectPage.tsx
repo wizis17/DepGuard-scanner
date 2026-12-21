@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { getProviders, type Providers } from '../api/auth'
 import {
   deleteProject,
   getProject,
@@ -12,6 +13,8 @@ import { useAuth } from '../auth/auth-context'
 import { card, cardHead, dangerButton, iconTile, pageSummary, pageTitle, secondaryButton } from '../components/button-styles'
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
+import { GitHubImport } from '../components/GitHubImport'
+import { ScanSourceLine } from '../components/ScanSourceLine'
 import { ScanUpload } from '../components/ScanUpload'
 import { findingSummary, formatDateTime, scanStatusLabel } from '../format'
 import { useCurrentProject } from '../components/current-project'
@@ -24,6 +27,15 @@ type Load =
   | { status: 'ready'; project: ProjectDetail }
 
 type Mode = 'view' | 'edit' | 'confirm-delete'
+
+type Source = 'upload' | 'github'
+
+/** What ?github= says after coming back from GitHub's "Connect" page (tracker 13.4). */
+const CONNECT_NOTICE: Record<string, string> = {
+  connected: 'GitHub connected.',
+  cancelled: 'Connecting GitHub was cancelled.',
+}
+const CONNECT_FAILED = "Connecting GitHub didn't work. Try again."
 
 /** How often the page asks for news while a scan is queued or running (guide D6: 202 + polling). */
 const SCAN_REFRESH_MS = 2000
@@ -39,6 +51,37 @@ export function ProjectPage() {
   const [mode, setMode] = useState<Mode>('view')
   const [deleting, setDeleting] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
+  // Tracker 13.4: upload files, or read them from a GitHub repo. Coming back from GitHub opens GitHub.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const githubParam = searchParams.get('github')
+  const [notice] = useState(() => (githubParam === null ? null : (CONNECT_NOTICE[githubParam] ?? CONNECT_FAILED)))
+  const [source, setSource] = useState<Source>(githubParam === null ? 'upload' : 'github')
+  const [providers, setProviders] = useState<Providers>({ github: false, githubConnect: false })
+  const tabs = useRef<Record<Source, HTMLButtonElement | null>>({ upload: null, github: null })
+
+  /** Left and right arrows move between the two tabs (WAI-ARIA tabs pattern). */
+  function switchTab(event: KeyboardEvent) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+    event.preventDefault()
+    const next: Source = source === 'upload' ? 'github' : 'upload'
+    setSource(next)
+    tabs.current[next]?.focus()
+  }
+
+  useEffect(() => {
+    // Said once; a reload or a shared link shouldn't say it again.
+    if (githubParam !== null) setSearchParams({}, { replace: true })
+  }, [githubParam, setSearchParams])
+
+  useEffect(() => {
+    let current = true
+    void getProviders().then((next) => {
+      if (current) setProviders(next)
+    })
+    return () => {
+      current = false
+    }
+  }, [])
 
   const fetchProject = useCallback(async (): Promise<Load> => {
     const result = await getProject(projectId)
@@ -222,12 +265,52 @@ export function ProjectPage() {
 
       {/* Side by side when the screen is wide enough for both; stacked otherwise. */}
       <div className="grid items-start gap-8 2xl:grid-cols-[3fr_2fr]">
-        <ScanUpload
-          projectId={project.id}
-          onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
-          onSignedOut={sessionEnded}
-          onProjectGone={() => setLoad({ status: 'not-found' })}
-        />
+        <div className="grid gap-4">
+          <div role="tablist" aria-label="Scan from" className="inline-flex w-fit gap-1 rounded-xl bg-sunken p-1" onKeyDown={switchTab}>
+            {(
+              [
+                ['upload', 'Upload files'],
+                ['github', 'From GitHub'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                ref={(el) => {
+                  tabs.current[key] = el
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${key}`}
+                aria-selected={source === key}
+                aria-controls={`panel-${key}`}
+                tabIndex={source === key ? 0 : -1}
+                onClick={() => setSource(key)}
+                className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold ${source === key ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" id={`panel-${source}`} aria-labelledby={`tab-${source}`}>
+            {source === 'upload' ? (
+              <ScanUpload
+                projectId={project.id}
+                onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
+                onSignedOut={sessionEnded}
+                onProjectGone={() => setLoad({ status: 'not-found' })}
+              />
+            ) : (
+              <GitHubImport
+                projectId={project.id}
+                providers={providers}
+                notice={notice}
+                onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
+                onSignedOut={sessionEnded}
+                onProjectGone={() => setLoad({ status: 'not-found' })}
+              />
+            )}
+          </div>
+        </div>
 
         <section aria-labelledby="scans-title" className={`${card} overflow-hidden`}>
           <div className={cardHead}>
@@ -259,7 +342,7 @@ export function ProjectPage() {
                       <Link to={`/scans/${encodeURIComponent(scan.id)}`} className="justify-self-start hover:underline">
                         {formatDateTime(scan.createdAt)}
                       </Link>
-                      <span className="truncate font-mono text-xs text-muted">{scan.sourceFileName}</span>
+                      <ScanSourceLine source={scan.source} sourceFileName={scan.sourceFileName} className="truncate font-mono text-xs text-muted" />
                     </span>
                     <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                       {found && (

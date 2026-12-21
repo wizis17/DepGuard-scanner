@@ -12,6 +12,16 @@ export interface ProjectSummary {
   lastScanAt: Date | null;
 }
 
+/** Where a GitHub import came from (tracker 13.4, D49). */
+export interface ScanSource {
+  /** "owner/name". */
+  repo: string;
+  /** The branch. */
+  ref: string;
+  /** The full 40-character commit SHA. */
+  commit: string;
+}
+
 export interface ScanSummary {
   id: string;
   status: ScanStatus;
@@ -20,6 +30,8 @@ export interface ScanSummary {
   completedAt: Date | null;
   /** Advisories found; shown next to the status so a finished scan with findings never looks clean (D36). */
   findingCount: number;
+  /** The repo, branch and commit of a GitHub import; null for an upload. */
+  source: ScanSource | null;
 }
 
 export interface ProjectDetail extends ProjectSummary {
@@ -43,6 +55,8 @@ export interface NewScan {
   skipped?: SkippedEntry[];
   /** Where package.json and the lockfile disagree (tracker 8.2); kept with the scan. */
   warnings?: ManifestWarning[];
+  /** Set for a GitHub import (tracker 13.4). */
+  source?: ScanSource;
 }
 
 /**

@@ -13,7 +13,23 @@ interface FakeScan {
   createdAt: string
   completedAt: string | null
   findingCount: number
+  /** A GitHub import's repo, branch and commit (tracker 13.4); null for an upload. */
+  source: { repo: string; ref: string; commit: string } | null
 }
+
+/** Tracker 13.4: what the fake GitHub side offers. */
+export interface FakeGitHub {
+  /** "Connect GitHub" is set up on the server. */
+  connect?: boolean
+  /** The signed-in user has connected GitHub as this login. */
+  connectedAs?: string | null
+  repos?: { fullName: string; defaultBranch: string; pushedAt: string | null; description: string | null }[]
+  /** What "Find lockfiles" finds. */
+  lockfiles?: string[]
+}
+
+/** The commit every fake GitHub import is pinned to. */
+export const FAKE_COMMIT = 'abc1234def5678abc1234def5678abc1234def56'
 
 interface FakeProject {
   id: string
@@ -28,7 +44,7 @@ interface FakeProject {
 interface SeedProject {
   name: string
   description?: string | null
-  scans?: (Omit<FakeScan, 'id' | 'findingCount'> & { findingCount?: number })[]
+  scans?: (Omit<FakeScan, 'id' | 'findingCount' | 'source'> & { findingCount?: number; source?: FakeScan['source'] })[]
 }
 
 /** A JSON body, or the entries of a FormData body (files as File objects). */
@@ -62,7 +78,8 @@ function makeIds() {
  * the backend). `override('POST /api/auth/login', ...)` forces a specific answer, e.g. a 429 or
  * a network error. Projects passed in `projects` belong to the signed-in test user.
  */
-export function fakeServer({ signedIn = false, projects: seed = [] as SeedProject[] } = {}) {
+export function fakeServer({ signedIn = false, projects: seed = [] as SeedProject[], github = {} as FakeGitHub } = {}) {
+  let connectedAs = github.connectedAs ?? null
   const nextId = makeIds()
   const kavtheng: Account = {
     user: { id: 'u1', name: 'Tang KavTheng', email: 'kavtheng@example.com' },
@@ -84,7 +101,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       description: p.description ?? null,
       createdAt: at,
       updatedAt: at,
-      scans: (p.scans ?? []).map((s) => ({ findingCount: 0, ...s, id: nextId() })),
+      scans: (p.scans ?? []).map((s) => ({ findingCount: 0, source: null, ...s, id: nextId() })),
     })
   })
 
@@ -103,7 +120,50 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
 
     'GET /api/auth/me': () => (session ? json(200, { user: session }) : signInRequired()),
     // Tracker 13.3: GitHub sign-in isn't set up unless a test says so.
-    'GET /api/auth/providers': () => json(200, { github: false }),
+    'GET /api/auth/providers': () => json(200, { github: false, githubConnect: github.connect === true }),
+
+    // Tracker 13.4: GitHub imports and "Connect GitHub".
+    'GET /api/github/connection': () => {
+      if (!github.connect) return notFound()
+      if (!session) return signInRequired()
+      return json(200, connectedAs ? { connected: true, login: connectedAs } : { connected: false })
+    },
+    'DELETE /api/github/connection': () => {
+      if (!github.connect) return notFound()
+      if (!session) return signInRequired()
+      connectedAs = null
+      return new Response(null, { status: 204 })
+    },
+    'GET /api/github/repos': () => {
+      if (!github.connect) return notFound()
+      if (!session) return signInRequired()
+      if (!connectedAs) return json(409, { error: 'Connect GitHub first' })
+      return json(200, { repos: github.repos ?? [] })
+    },
+    'POST /api/projects/:id/github/lockfiles': ({ repo, branch }, { id }) => {
+      if (!session) return signInRequired()
+      if (!mine(id!)) return notFound()
+      const name = /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(repo ?? '').trim())?.[1]
+      if (!name) return json(400, { error: 'Invalid input', details: [{ field: 'repo', message: 'Paste a GitHub repository link, like https://github.com/owner/repo.' }] })
+      const chosen = typeof branch === 'string' && branch.trim() ? branch.trim() : 'main'
+      return json(200, { repo: name, branch: chosen, commit: FAKE_COMMIT, lockfiles: github.lockfiles ?? ['package-lock.json'], truncated: false })
+    },
+    'POST /api/projects/:id/github/scans': ({ repo, branch, commit, path }, { id }) => {
+      if (!session) return signInRequired()
+      const project = mine(id!)
+      if (!project) return notFound()
+      const scan: FakeScan = {
+        id: nextId(),
+        status: 'PENDING',
+        sourceFileName: String(path),
+        createdAt: new Date().toISOString(),
+        completedAt: null,
+        findingCount: 0,
+        source: { repo: String(repo), ref: String(branch), commit: String(commit) },
+      }
+      project.scans.unshift(scan)
+      return json(202, { scan, inventory: { packages: 4, direct: 3, skipped: [] }, warnings: [] })
+    },
     'POST /api/auth/login': ({ email, password }) => {
       const account = accounts.get(String(email ?? '').trim().toLowerCase())
       if (!account || account.password !== password) return json(401, { error: 'Incorrect email or password' })
@@ -194,6 +254,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
           projectName: owner.name,
           status: scan.status,
           sourceFileName: scan.sourceFileName,
+          source: scan.source,
           createdAt: scan.createdAt,
           completedAt: scan.completedAt,
           errorMessage: null,
@@ -210,7 +271,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       const earlier = project?.scans.find((s) => s.id === id)
       if (!project || !earlier) return notFound()
       if (earlier.status === 'PENDING' || earlier.status === 'RUNNING') return json(409, { error: "This scan hasn't finished yet. Wait for it to end, then scan again." })
-      const scan: FakeScan = { id: nextId(), status: 'PENDING', sourceFileName: earlier.sourceFileName, createdAt: new Date().toISOString(), completedAt: null, findingCount: 0 }
+      const scan: FakeScan = { id: nextId(), status: 'PENDING', sourceFileName: earlier.sourceFileName, createdAt: new Date().toISOString(), completedAt: null, findingCount: 0, source: earlier.source }
       project.scans.unshift(scan)
       return json(202, { scan })
     },
@@ -265,6 +326,7 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
         createdAt: new Date().toISOString(),
         completedAt: null,
         findingCount: 0,
+        source: null,
       }
       project.scans.unshift(scan)
       // Same shape as the API. The package.json check (tracker 8.2) runs only on the server;

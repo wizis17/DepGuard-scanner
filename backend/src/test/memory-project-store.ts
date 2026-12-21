@@ -99,10 +99,18 @@ export function createMemoryProjectStore() {
     async delete(id, userId) {
       return mine(id, userId) ? rows.delete(id) : false;
     },
-    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [], source }) {
       const row = mine(projectId, userId);
       if (!row) return null;
-      const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null, findingCount: 0 };
+      const scan: ScanSummary = {
+        id: randomUUID(),
+        status: "PENDING",
+        sourceFileName,
+        createdAt: new Date(),
+        completedAt: null,
+        findingCount: 0,
+        source: source ? { ...source } : null,
+      };
       row.scans.unshift(scan);
       scanRows.set(scan.id, {
         projectId,
@@ -120,7 +128,7 @@ export function createMemoryProjectStore() {
         warnings: structuredClone(warnings),
         findings: [],
       });
-      return { ...scan };
+      return { ...scan, source: scan.source && { ...scan.source } };
     },
   };
 
@@ -173,6 +181,7 @@ export function createMemoryProjectStore() {
         projectName: rows.get(scan.projectId)!.project.name,
         status: summary.status,
         sourceFileName: summary.sourceFileName,
+        source: summary.source && { ...summary.source },
         createdAt: summary.createdAt,
         completedAt: summary.completedAt,
         errorMessage: null,
@@ -234,6 +243,7 @@ export function createMemoryProjectStore() {
         dependencies: source.dependencies.map(({ name, version, isDirect, isDev, path, requiredBy }) => ({ name, version, isDirect, isDev, path, requiredBy })),
         skipped: source.skipped,
         warnings: source.warnings,
+        source: earlier.source ?? undefined,
       });
       return { ok: true, scan: scan! };
     },

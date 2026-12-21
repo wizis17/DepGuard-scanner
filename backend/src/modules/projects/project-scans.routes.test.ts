@@ -53,6 +53,7 @@ describe("POST /api/projects/:projectId/scans", () => {
         createdAt: expect.any(String),
         completedAt: null,
         findingCount: 0,
+        source: null,
       },
       inventory: { packages: 0, direct: 0, skipped: [] },
       warnings: [],

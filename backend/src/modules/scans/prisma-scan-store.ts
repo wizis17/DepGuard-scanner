@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { z } from "zod";
 import { advisorySeverity } from "../matcher/severity.js";
+import { sourceColumns, toSource } from "../projects/prisma-project-store.js";
 import { OsvRecordSchema } from "../osv/osv-client.js";
 import { suggestFix } from "../remediation/suggest-fix.js";
 import { pathsTo, type GraphPackage, type PathStep } from "./dependency-paths.js";
@@ -95,6 +96,9 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
           project: { select: { name: true } },
           status: true,
           sourceFileName: true,
+          sourceRepo: true,
+          sourceRef: true,
+          sourceCommit: true,
           createdAt: true,
           completedAt: true,
           errorMessage: true,
@@ -117,6 +121,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         projectName: scan.project.name,
         status: scan.status,
         sourceFileName: scan.sourceFileName,
+        source: toSource(scan),
         createdAt: scan.createdAt,
         completedAt: scan.completedAt,
         errorMessage: scan.errorMessage,
@@ -140,6 +145,9 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
             projectId: true,
             status: true,
             sourceFileName: true,
+            sourceRepo: true,
+            sourceRef: true,
+            sourceCommit: true,
             skippedEntries: true,
             manifestWarnings: true,
             dependencies: { select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true, requiredBy: true } },
@@ -151,6 +159,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
           data: {
             projectId: source.projectId,
             sourceFileName: source.sourceFileName,
+            ...sourceColumns(toSource(source)),
             skippedEntries: source.skippedEntries as Prisma.InputJsonValue,
             manifestWarnings: source.manifestWarnings as Prisma.InputJsonValue,
           },
@@ -158,7 +167,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         });
         // Not copied: uncheckedReason, findings. The scan run decides both again, from today's OSV data.
         await tx.dependency.createMany({ data: source.dependencies.map((d) => ({ ...d, scanId: scan.id })) });
-        return { ok: true, scan: { ...scan, findingCount: 0 } } as const;
+        return { ok: true, scan: { ...scan, findingCount: 0, source: toSource(source) } } as const;
       });
     },
 

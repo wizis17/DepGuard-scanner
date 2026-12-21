@@ -68,6 +68,7 @@ describe.skipIf(!url)("Prisma scan store: results (real database)", () => {
       projectName: "shop-api",
       status: "PARTIAL",
       sourceFileName: "package-lock.json",
+      source: null,
       createdAt: expect.any(Date),
       completedAt: new Date("2026-12-01T14:33:00Z"),
       errorMessage: null,

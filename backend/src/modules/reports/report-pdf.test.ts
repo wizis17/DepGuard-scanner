@@ -55,6 +55,15 @@ describe("PDF report (tracker 13.2)", () => {
     await expect(renderPdf(content)).resolves.toBeInstanceOf(Buffer);
   });
 
+  it("draws the source line of a GitHub import", async () => {
+    const content = reportContent(reportOf([reportFinding()], { source: { repo: "octo/shop", ref: "main", commit: "a".repeat(40) } }));
+
+    const pdf = await renderPdf(content, { compress: false });
+
+    expect(content.repoLine).not.toBeNull();
+    expect(pageCount(pdf)).toBe(1);
+  });
+
   it("draws a report with no findings", async () => {
     const pdf = await renderPdf(reportContent(reportOf([])), { compress: false });
 

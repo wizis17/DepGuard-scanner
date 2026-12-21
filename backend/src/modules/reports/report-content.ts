@@ -16,6 +16,8 @@ export interface ReportRow {
 export interface ReportContent {
   title: string;
   scanLine: string;
+  /** Where a GitHub import came from (tracker 13.4); null for an upload. */
+  repoLine: string | null;
   packagesLine: string;
   source: string;
   totals: { label: string; count: number }[];
@@ -48,6 +50,9 @@ export function reportContent({ scan, findings, unchecked }: ScanReport): Report
   return {
     title: `Security report: ${scan.projectName}`,
     scanLine: `Scan of ${utcDateTime(scan.createdAt)} UTC · ${scan.sourceFileName} · ${status}`,
+    repoLine: scan.source
+      ? `Source: github.com/${scan.source.repo} · ${scan.source.ref} · ${scan.source.commit.slice(0, 7)} · ${scan.sourceFileName}`
+      : null,
     packagesLine: `${total} packages scanned (${direct} direct), ${notChecked} not checked, ${skipped} skipped`,
     source: "Advisory data from OSV, fetched at scan time.",
     totals: SEVERITIES.map((s) => ({ label: SEVERITY_LABEL[s], count: scan.severityCounts[s] })),

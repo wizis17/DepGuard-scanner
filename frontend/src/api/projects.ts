@@ -20,6 +20,15 @@ export interface ScanSummary {
   completedAt: string | null
   /** Advisories found by the scan run (D36); 0 until it finishes. */
   findingCount: number
+  /** Where a GitHub import came from (tracker 13.4); null for an upload. */
+  source: ScanSource | null
+}
+
+/** A GitHub import's repo ("owner/name"), branch and full commit SHA. */
+export interface ScanSource {
+  repo: string
+  ref: string
+  commit: string
 }
 
 export interface ProjectDetail extends Project {
@@ -193,6 +202,7 @@ export interface ScanDetail {
   projectName: string
   status: ScanStatus
   sourceFileName: string
+  source: ScanSource | null
   createdAt: string
   completedAt: string | null
   /** Safe to show; set only when the scan failed. */

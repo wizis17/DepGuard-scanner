@@ -110,13 +110,18 @@ describe('getProviders (tracker 13.3)', () => {
   it('says whether GitHub sign-in is set up', async () => {
     const fetchMock = fetchReturning(json(200, { github: true }))
 
-    expect(await getProviders(fetchMock)).toEqual({ github: true })
+    expect(await getProviders(fetchMock)).toEqual({ github: true, githubConnect: false })
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/providers')
   })
 
   it('offers no GitHub button when the server fails or is out of reach', async () => {
-    expect(await getProviders(fetchReturning(json(500, {})))).toEqual({ github: false })
-    expect(await getProviders(fetchReturning('network-error'))).toEqual({ github: false })
-    expect(await getProviders(fetchReturning(json(200, { github: 'yes' })))).toEqual({ github: false })
+    const none = { github: false, githubConnect: false }
+    expect(await getProviders(fetchReturning(json(500, {})))).toEqual(none)
+    expect(await getProviders(fetchReturning('network-error'))).toEqual(none)
+    expect(await getProviders(fetchReturning(json(200, { github: 'yes', githubConnect: 'yes' })))).toEqual(none)
+  })
+
+  it('says whether "Connect GitHub" is set up (tracker 13.4)', async () => {
+    expect(await getProviders(fetchReturning(json(200, { github: false, githubConnect: true })))).toEqual({ github: false, githubConnect: true })
   })
 })

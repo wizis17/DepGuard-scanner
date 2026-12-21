@@ -8,6 +8,7 @@ import { ExportMenu } from '../components/ExportMenu'
 import { FindingPanel } from '../components/FindingPanel'
 import { FormAlert } from '../components/form'
 import { ScanResults } from '../components/ScanResults'
+import { ScanSourceLine } from '../components/ScanSourceLine'
 import { attentionLine } from '../scan-summary'
 import { formatDateTime, scanStatusLabel } from '../format'
 import { saveFile } from '../save-file'
@@ -260,6 +261,8 @@ export function ScanPage() {
             </>
           )}
         </p>
+        {/* Tracker 13.4: which repo, branch and commit a GitHub import read. */}
+        {scan.source && <ScanSourceLine source={scan.source} sourceFileName={scan.sourceFileName} className="mt-1 block font-mono text-sm break-all text-muted" />}
       </div>
 
       {scan.status === 'FAILED' ? (

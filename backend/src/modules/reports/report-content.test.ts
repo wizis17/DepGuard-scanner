@@ -34,6 +34,7 @@ describe("PDF report content (tracker 13.2, wireframe 9)", () => {
     expect(reportContent(report)).toEqual({
       title: "Security report: shop-api",
       scanLine: "Scan of 1 Dec 2026, 14:32 UTC · package-lock.json · Partial: some packages were not checked",
+      repoLine: null,
       packagesLine: "54 packages scanned (9 direct), 1 not checked, 2 skipped",
       source: "Advisory data from OSV, fetched at scan time.",
       totals: [
@@ -59,6 +60,19 @@ describe("PDF report content (tracker 13.2, wireframe 9)", () => {
       unchecked: ["ms@2.0.0: OSV answered HTTP 503"],
       footer: FOOTER,
     });
+  });
+
+  it("names the repo, branch, short commit and lockfile of a GitHub import (tracker 13.4, D49)", () => {
+    const report = reportOf([reportFinding()], {
+      sourceFileName: "packages/web/package-lock.json",
+      source: { repo: "octo/shop", ref: "main", commit: "abc1234def5678abc1234def5678abc1234def56" },
+    });
+
+    expect(reportContent(report).repoLine).toBe("Source: github.com/octo/shop · main · abc1234 · packages/web/package-lock.json");
+  });
+
+  it("has no source line for an uploaded scan", () => {
+    expect(reportContent(reportOf([reportFinding()])).repoLine).toBeNull();
   });
 
   it("says Completed for a completed scan", () => {

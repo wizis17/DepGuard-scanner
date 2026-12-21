@@ -7,6 +7,7 @@ export const scanDetail = (over: Partial<ScanDetail> = {}): ScanDetail => ({
   projectName: "shop-api",
   status: "COMPLETED",
   sourceFileName: "package-lock.json",
+  source: null,
   createdAt: new Date("2026-12-01T14:32:00Z"),
   completedAt: new Date("2026-12-01T14:33:00Z"),
   errorMessage: null,

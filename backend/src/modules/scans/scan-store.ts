@@ -11,7 +11,7 @@ export interface DependencyRow {
   uncheckedReason: string | null;
 }
 
-import type { ScanSummary } from "../projects/project-store.js";
+import type { ScanSource, ScanSummary } from "../projects/project-store.js";
 import type { Remediation } from "../remediation/suggest-fix.js";
 import type { PathStep } from "./dependency-paths.js";
 
@@ -26,6 +26,8 @@ export interface ScanDetail {
   projectName: string;
   status: "PENDING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
   sourceFileName: string;
+  /** The repo, branch and commit of a GitHub import; null for an upload (tracker 13.4). */
+  source: ScanSource | null;
   createdAt: Date;
   completedAt: Date | null;
   /** Safe to show; set only when the scan failed. */

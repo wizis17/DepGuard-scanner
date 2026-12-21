@@ -21,6 +21,8 @@ export interface AuthOptions {
   registerLimit: number;
   /** "Continue with GitHub" (tracker 13.3, D48); absent when the OAuth app isn't set up. */
   github?: GitHubSignIn;
+  /** "Connect GitHub" for repo scans is set up (tracker 13.4, D49); the pages show its button. */
+  githubConnect?: boolean;
 }
 
 /** Why a GitHub sign-in sent the person back to /sign-in (the page shows a message for each). */
@@ -66,7 +68,7 @@ function limiter(limit: number, skipSuccessfulRequests: boolean) {
   });
 }
 
-export function createAuthRouter({ users, tokens, secureCookies, loginLimit, registerLimit, github }: AuthOptions) {
+export function createAuthRouter({ users, tokens, secureCookies, loginLimit, registerLimit, github, githubConnect = false }: AuthOptions) {
   const router = Router();
   const signedIn = requireAuth(tokens);
 
@@ -135,7 +137,7 @@ export function createAuthRouter({ users, tokens, secureCookies, loginLimit, reg
 
   // Tracker 13.3 (D48): which sign-in options the pages should offer.
   router.get("/providers", (_req, res) => {
-    res.json({ github: github !== undefined });
+    res.json({ github: github !== undefined, githubConnect });
   });
 
   const stateCookie: CookieOptions = { httpOnly: true, sameSite: "lax", secure: secureCookies, path: "/api/auth/github" };

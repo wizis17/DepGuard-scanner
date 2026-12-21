@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readTokenKey } from "../modules/github/secret-box.js";
 
 /** An empty value (`NAME=` in .env) counts as not set. */
 const blankIsUnset = (value: unknown) => (value === "" ? undefined : value);
@@ -31,6 +32,15 @@ export const EnvSchema = z
       z
         .url({ protocol: /^https?$/, error: "GITHUB_CALLBACK_URL must be an http:// or https:// address" })
         .default("http://localhost:5173/api/auth/github/callback"),
+    ),
+    // "Connect GitHub" (tracker 13.4, D49): encrypts the stored GitHub tokens. Connecting is offered
+    // only when this and the OAuth app above are both set; pasting a public repo link works without.
+    GITHUB_TOKEN_KEY: z.preprocess(
+      blankIsUnset,
+      z
+        .string()
+        .refine((v) => readTokenKey(v) !== null, "GITHUB_TOKEN_KEY must be 32 random bytes in base64 (see backend/.env.example)")
+        .optional(),
     ),
   })
   .refine((e) => (e.GITHUB_CLIENT_ID === undefined) === (e.GITHUB_CLIENT_SECRET === undefined), {

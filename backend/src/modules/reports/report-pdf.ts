@@ -52,7 +52,7 @@ export function renderPdf(content: ReportContent, { compress = true }: { compres
   // Title and what was scanned.
   doc.font("bold").fontSize(18).fillColor(INK).text(content.title, left, MARGIN, { width });
   doc.moveDown(0.3).font("regular").fontSize(9.5).fillColor(MUTED);
-  for (const line of [content.scanLine, content.packagesLine, content.source]) doc.text(line, { width });
+  for (const line of [content.scanLine, content.repoLine, content.packagesLine, content.source]) if (line) doc.text(line, { width });
 
   // Totals per severity.
   doc.moveDown(0.8).font("bold").fontSize(11).fillColor(INK);

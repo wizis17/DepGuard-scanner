@@ -10,6 +10,7 @@ const scan = (counts: Partial<ScanDetail['severityCounts']>, status: ScanDetail[
     projectName: 'shop-api',
     status,
     sourceFileName: 'package-lock.json',
+    source: null,
     createdAt: '2026-12-16T00:00:00Z',
     completedAt: null,
     errorMessage: null,

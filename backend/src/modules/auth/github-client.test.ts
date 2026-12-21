@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGitHubClient } from "./github-client.js";
+import { createGitHubClient, createGitHubConnect } from "./github-client.js";
 
 const CALLBACK = "http://localhost:5173/api/auth/github/callback";
 const SECRET = "client-secret-value";
@@ -116,5 +116,54 @@ describe("GitHub client (tracker 13.3, D48)", () => {
 
     expect(result).not.toContain("tok");
     expect(result).not.toContain(SECRET);
+  });
+});
+
+describe("GitHub connect client (tracker 13.4, D49)", () => {
+  const connectWith = (fake: ReturnType<typeof fakeGitHub>) =>
+    createGitHubConnect({ clientId: "client-id", clientSecret: SECRET, callbackUrl: CALLBACK, fetch: fake.fetch });
+
+  it("asks for no scope and returns to the connect callback", () => {
+    const url = new URL(connectWith(fakeGitHub()).authorizeUrl("s2"));
+
+    expect(url.origin + url.pathname).toBe("https://github.com/login/oauth/authorize");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ client_id: "client-id", redirect_uri: `${CALLBACK}/connect`, state: "s2" });
+  });
+
+  it("exchanges the code with the connect callback and reads the account", async () => {
+    const fake = fakeGitHub();
+
+    expect(await connectWith(fake).connect("code-2")).toEqual({ id: "42", login: "octo", token: "tok" });
+
+    expect(JSON.parse(fake.calls[0]!.body!)).toEqual({ client_id: "client-id", client_secret: SECRET, code: "code-2", redirect_uri: `${CALLBACK}/connect` });
+    expect(fake.calls[1]).toMatchObject({ url: "https://api.github.com/user" });
+    expect(fake.calls[1]!.headers.authorization).toBe("Bearer tok");
+    expect(fake.calls).toHaveLength(2); // no email read: connecting isn't signing in
+  });
+
+  it.each([
+    ["the code is refused", { token: () => new Response(JSON.stringify({ error: "bad_verification_code" }), { status: 200 }) }],
+    ["the account can't be read", { user: () => new Response("{}", { status: 500 }) }],
+  ])("gives 'failed' when %s", async (_name, answers) => {
+    expect(await connectWith(fakeGitHub(answers)).connect("c")).toBe("failed");
+  });
+
+  it("revokes a token with the app's credentials", async () => {
+    const fake = fakeGitHub();
+
+    await connectWith(fake).revoke("gho_old");
+
+    const call = fake.calls[0]!;
+    expect(call).toMatchObject({ url: "https://api.github.com/applications/client-id/token", method: "DELETE" });
+    expect(call.headers.authorization).toBe(`Basic ${Buffer.from(`client-id:${SECRET}`).toString("base64")}`);
+    expect(JSON.parse(call.body!)).toEqual({ access_token: "gho_old" });
+  });
+
+  it("never throws when revoking fails", async () => {
+    const fetch = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof globalThis.fetch;
+
+    await expect(createGitHubConnect({ clientId: "i", clientSecret: "s", callbackUrl: CALLBACK, fetch }).revoke("t")).resolves.toBeUndefined();
   });
 });
