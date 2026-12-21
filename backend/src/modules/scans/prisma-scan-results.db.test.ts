@@ -167,6 +167,15 @@ describe.skipIf(!url)("Prisma scan store: results (real database)", () => {
       ],
       morePaths: false,
       pathsRecorded: true,
+      // Transitive: express brings it in (the first step of the shortest path), so the advice is an override.
+      remediation: {
+        kind: "override",
+        packageName: "lodash",
+        fixedVersion: "4.17.21",
+        parent: "express",
+        override: '"overrides": { "express": { "lodash": "4.17.21" } }',
+        command: "npm install",
+      },
     });
     expect(await scans.getFinding(finding.id, bob)).toBeNull();
     expect(await scans.getFinding(randomUUID(), alice)).toBeNull();
@@ -188,6 +197,37 @@ describe.skipIf(!url)("Prisma scan store: results (real database)", () => {
     const old = await prisma.scanFinding.findFirstOrThrow({ where: { scanId, vulnerability: { osvId: osvId("high-qs") } } });
 
     expect(await scans.getFinding(old.id, alice)).toMatchObject({ via: null, paths: [], morePaths: false, pathsRecorded: false });
+  });
+
+  it("still suggests a fix for a scan saved before 12.2: the override with no parent, and the upgrade without -w (tracker 13.1)", async () => {
+    const qs = await prisma.scanFinding.findFirstOrThrow({ where: { scanId, vulnerability: { osvId: osvId("high-qs") } } });
+    const lodash = await prisma.scanFinding.findFirstOrThrow({ where: { scanId, vulnerability: { osvId: osvId("high-lodash") } } });
+    const none = await prisma.scanFinding.findFirstOrThrow({ where: { scanId, vulnerability: { osvId: osvId("unknown") } } });
+
+    expect((await scans.getFinding(qs.id, alice))?.remediation).toEqual({
+      kind: "override",
+      packageName: "qs",
+      fixedVersion: "6.7.3",
+      parent: null,
+      override: '"overrides": { "qs": "6.7.3" }',
+      command: "npm install",
+    });
+    expect((await scans.getFinding(lodash.id, alice))?.remediation).toEqual({ kind: "upgrade", packageName: "lodash", fixedVersion: "4.17.21", command: "npm install lodash@4.17.21" });
+    expect((await scans.getFinding(none.id, alice))?.remediation).toEqual({ kind: "none" });
+  });
+
+  it("gives the report data: the scan, its findings in table order with the suggested fix, and the unchecked packages (tracker 13.2)", async () => {
+    const report = await scans.getReport(scanId, alice);
+
+    expect(report?.scan).toMatchObject({ id: scanId, status: "PARTIAL", findingCount: 4 });
+    expect(report?.findings.map((f) => f.id)).toEqual((await scans.listFindings(scanId, alice))!.map((f) => f.id));
+    // No paths recorded on this scan (made the pre-12.2 way): the override names no parent.
+    const qs = report?.findings.find((f) => f.osvId === osvId("high-qs"));
+    expect(qs).toMatchObject({ aliases: [], remediation: { kind: "override", parent: null, override: '"overrides": { "qs": "6.7.3" }' } });
+    expect(report?.unchecked).toEqual([{ name: "ms", version: "2.0.0", reason: "OSV answered HTTP 503" }]);
+
+    expect(await scans.getReport(scanId, bob)).toBeNull();
+    expect(await scans.getReport(randomUUID(), alice)).toBeNull();
   });
 
   it("gives nothing for another user's scan or an unknown one", async () => {

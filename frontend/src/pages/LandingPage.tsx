@@ -48,6 +48,12 @@ const ICONS = {
       <path d="m10 12-2 2 2 2M14 12l2 2-2 2" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </>
+  ),
   shieldInfo: (
     <>
       <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" />
@@ -75,6 +81,7 @@ const FEATURES = [
   { icon: 'bars', title: 'Grouped by severity', text: 'Critical to Low as the advisory states it. Missing severity is shown as Unknown, never guessed.' },
   { icon: 'arrowUp', title: 'Fixed-version guidance', text: 'The version that fixes each advisory, and how the package gets into your project.' },
   { icon: 'history', title: 'Scan history and compare', text: 'See which findings are new and which you resolved since the last scan.' },
+  { icon: 'download', title: 'CSV and PDF export', text: 'Download a scan as a PDF to share or attach to a review, or as a CSV for spreadsheets.' },
 ] as const
 
 /** The logo mark, very faint and turning slowly, behind the first screen. Decoration only. */

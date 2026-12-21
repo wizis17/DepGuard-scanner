@@ -6,6 +6,7 @@ import type { SkippedEntry } from "../modules/parser/lockfile.js";
 import type { ManifestWarning } from "../modules/parser/manifest-check.js";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
+import { suggestFix } from "../modules/remediation/suggest-fix.js";
 import { pathsTo, type GraphPackage } from "../modules/scans/dependency-paths.js";
 import {
   compareDependencies,
@@ -185,6 +186,20 @@ export function createMemoryProjectStore() {
         findingCount: scan.findings.length,
       };
     },
+    async getReport(scanId, userId) {
+      const scan = await scans.getScan(scanId, userId);
+      const dependencies = await scans.listDependencies(scanId, userId);
+      if (!scan || !dependencies) return null;
+      const saved = scanRows.get(scanId)!.findings;
+      const findings = findingRows(scanId)
+        .map((row) => {
+          const shortest = pathsRecorded(scanId) ? pathsTo(row.path!, graphOf(scanId), 1).paths[0] : undefined;
+          return { ...row, aliases: saved.find((f) => f.id === row.id)!.aliases ?? [], remediation: suggestFix(row, shortest) };
+        })
+        .sort(compareFindings);
+      const unchecked = dependencies.flatMap((d) => (d.uncheckedReason === null ? [] : [{ name: d.name, version: d.version, reason: d.uncheckedReason }]));
+      return { scan, findings, unchecked };
+    },
     async getFinding(findingId, userId) {
       for (const [scanId, scan] of scanRows) {
         const f = scan.findings.find((x) => x.id === findingId);
@@ -203,6 +218,7 @@ export function createMemoryProjectStore() {
           paths,
           morePaths: more,
           pathsRecorded: pathsRecorded(scanId),
+          remediation: suggestFix(row, paths[0]),
         };
       }
       return null;

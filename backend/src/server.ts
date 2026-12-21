@@ -1,6 +1,7 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { checkDatabase, prisma } from "./db/prisma.js";
+import { createGitHubClient } from "./modules/auth/github-client.js";
 import { createPrismaUserStore } from "./modules/auth/prisma-user-store.js";
 import { createSessionTokens } from "./modules/auth/token.js";
 import { createAdvisoryCache } from "./modules/osv/advisory-cache.js";
@@ -40,6 +41,11 @@ const app = createApp({
     secureCookies: env.NODE_ENV === "production",
     loginLimit: 10,
     registerLimit: 10,
+    // Only when the OAuth app is set up (both variables; env.ts checks they come together).
+    github:
+      env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+        ? createGitHubClient({ clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, callbackUrl: env.GITHUB_CALLBACK_URL })
+        : undefined,
   },
   projects: {
     store: createPrismaProjectStore(prisma),

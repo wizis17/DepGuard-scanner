@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { getFinding, type ApiResult, type FindingDetail, type PathStep, type Severity } from '../api/projects'
+import { getFinding, type ApiResult, type FindingDetail, type PathStep, type Remediation, type Severity } from '../api/projects'
 import { secondaryButton } from './button-styles'
 import { FormAlert } from './form'
 import { SeverityBadge } from './SeverityBadge'
@@ -53,6 +53,77 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
+  )
+}
+
+const Code = ({ children }: { children: React.ReactNode }) => <code className="font-mono">{children}</code>
+
+/** A command or package.json entry, as plain selectable text (no copy button). */
+const Command = ({ children }: { children: string }) => (
+  <pre className="overflow-x-auto rounded-lg border border-rule bg-surface-2 px-3 py-2 font-mono text-sm">{children}</pre>
+)
+
+/** What to tell the developer, from the backend's advice (tracker 13.1, wireframe 7). */
+function fixSteps(remediation: Exclude<Remediation, { kind: 'none' }>) {
+  const { packageName: name, fixedVersion: fixed } = remediation
+  if (remediation.kind === 'upgrade') {
+    if (remediation.command === null)
+      return (
+        <p>
+          Upgrade <Code>{name}</Code> to {fixed} or later.
+        </p>
+      )
+    return (
+      <>
+        <p>Upgrade to a fixed version:</p>
+        <Command>{remediation.command}</Command>
+      </>
+    )
+  }
+  if (remediation.override === null || remediation.command === null)
+    return (
+      <p>
+        Upgrade <Code>{name}</Code> to {fixed} or later. DepGuard shows no command because the package name or version contains characters npm
+        doesn't allow.
+      </p>
+    )
+  const { parent } = remediation
+  return (
+    <>
+      {parent !== null ? (
+        <p>
+          You don't install <Code>{name}</Code> yourself; <Code>{parent}</Code> brings it in. Check whether a newer <Code>{parent}</Code> uses{' '}
+          <Code>{name}</Code> {fixed} or later. Otherwise force the version under <Code>{parent}</Code> with an override in your project's root{' '}
+          <Code>package.json</Code>:
+        </p>
+      ) : (
+        <p>
+          <Code>{name}</Code> comes in through another package. Force a fixed version with an override in your project's root <Code>package.json</Code>:
+        </p>
+      )}
+      <Command>{`${remediation.override}\n${remediation.command}`}</Command>
+      {/* npm takes one override per package, so several findings on one copy need the highest fix. */}
+      <p className="text-sm">
+        If other findings for <Code>{name}</Code> give a higher fixed version, use the highest one.
+      </p>
+    </>
+  )
+}
+
+/** Nothing when the advisory gives no fix: the "Fixed version" row already says "Not provided". */
+function SuggestedFix({ remediation }: { remediation: Remediation }) {
+  if (remediation.kind === 'none') return null
+  return (
+    <section aria-labelledby="fix-title" className="grid gap-2">
+      <h3 id="fix-title" className="font-semibold">
+        Suggested fix
+      </h3>
+      {fixSteps(remediation)}
+      <p className="text-sm text-muted">
+        Review before upgrading. Read the advisory and the changelog and run your tests; a new version can change behaviour. DepGuard never changes
+        your project.
+      </p>
+    </section>
   )
 }
 
@@ -132,6 +203,8 @@ function Details({ finding, projectName }: { finding: FindingDetail; projectName
           </p>
         )}
       </section>
+
+      <SuggestedFix remediation={finding.remediation} />
 
       {finding.references.length > 0 && (
         <section aria-labelledby="references-title" className="grid gap-2">

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { getScan, listFindings, rescan, type Finding, type ScanDetail } from '../api/projects'
+import { downloadReport, getScan, listFindings, rescan, type Finding, type ReportFormat, type ScanDetail } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { card, pageSummary, pageTitle, primaryButton, secondaryButton } from '../components/button-styles'
 import { useCurrentProject } from '../components/current-project'
+import { ExportMenu } from '../components/ExportMenu'
 import { FindingPanel } from '../components/FindingPanel'
 import { FormAlert } from '../components/form'
 import { ScanResults } from '../components/ScanResults'
 import { attentionLine } from '../scan-summary'
 import { formatDateTime, scanStatusLabel } from '../format'
+import { saveFile } from '../save-file'
 import { linkClass } from './AuthCard'
 
 type Load =
@@ -86,6 +88,13 @@ function TopRow({ scan, action }: { scan: ScanDetail; action?: React.ReactNode }
   )
 }
 
+const reportFailure = {
+  'not-found': 'This scan no longer exists.',
+  conflict: 'The report is available once the scan has finished.',
+  unavailable: "Can't download the report. Check your connection and try again.",
+  'too-many': 'Too many reports in a short time. Wait a minute and try again.',
+} as const
+
 const scanAgainFailure = {
   'not-found': 'This scan no longer exists.',
   conflict: "This scan hasn't finished yet. Wait for it to end, then scan again.",
@@ -112,6 +121,22 @@ export function ScanPage() {
     if (result.kind === 'signed-out') return sessionEnded()
     setAttempt({ scanId, busy: false, error: result.kind === 'invalid' ? scanAgainFailure.unavailable : scanAgainFailure[result.kind] })
   }, [scanId, navigate, sessionEnded])
+  // The report download (tracker 13.2), kept with its scan like "Scan again".
+  const [exporting, setExporting] = useState<{ scanId: string; busy: ReportFormat | null; error: string | null }>({ scanId: '', busy: null, error: null })
+  const report = exporting.scanId === scanId ? exporting : { busy: null, error: null }
+  const download = useCallback(
+    async (format: ReportFormat) => {
+      setExporting({ scanId, busy: format, error: null })
+      const result = await downloadReport(scanId, format)
+      if (result.ok) {
+        saveFile(result.value.blob, result.value.filename)
+        return setExporting({ scanId, busy: null, error: null })
+      }
+      if (result.kind === 'signed-out') return sessionEnded()
+      setExporting({ scanId, busy: null, error: result.kind === 'invalid' ? reportFailure.unavailable : reportFailure[result.kind] })
+    },
+    [scanId, sessionEnded],
+  )
   // The sidebar shows this scan's project (style guide §7).
   useCurrentProject(load.status === 'ready' ? { id: load.scan.projectId, name: load.scan.projectName } : null)
 
@@ -211,6 +236,7 @@ export function ScanPage() {
         scan={scan}
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {(scan.status === 'COMPLETED' || scan.status === 'PARTIAL') && <ExportMenu busy={report.busy} onDownload={download} />}
             <Link to={projectUrl} className={secondaryButton}>
               <span aria-hidden="true">+</span> New scan
             </Link>
@@ -219,6 +245,7 @@ export function ScanPage() {
         }
       />
       {again.error && <FormAlert title="Couldn't scan again.">{again.error}</FormAlert>}
+      {report.error && <FormAlert title="Couldn't download the report.">{report.error}</FormAlert>}
       <div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className={pageTitle}>{scan.projectName}</h1>

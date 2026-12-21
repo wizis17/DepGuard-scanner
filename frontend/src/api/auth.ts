@@ -86,3 +86,18 @@ export async function signOut(fetchImpl: typeof fetch = fetch): Promise<boolean>
     return false
   }
 }
+
+/**
+ * Tracker 13.3 (D48): the sign-in options the server offers. "Continue with GitHub" only appears
+ * when the server has a GitHub OAuth app set up; any failure means no button.
+ */
+export async function getProviders(fetchImpl: typeof fetch = fetch): Promise<{ github: boolean }> {
+  try {
+    const response = await fetchImpl('/api/auth/providers')
+    if (!response.ok) return { github: false }
+    const body = (await response.json()) as { github?: unknown }
+    return { github: body.github === true }
+  } catch {
+    return { github: false }
+  }
+}

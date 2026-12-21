@@ -102,6 +102,8 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     'GET /api/health/db': () => json(200, { status: 'ok', database: 'connected' }),
 
     'GET /api/auth/me': () => (session ? json(200, { user: session }) : signInRequired()),
+    // Tracker 13.3: GitHub sign-in isn't set up unless a test says so.
+    'GET /api/auth/providers': () => json(200, { github: false }),
     'POST /api/auth/login': ({ email, password }) => {
       const account = accounts.get(String(email ?? '').trim().toLowerCase())
       if (!account || account.password !== password) return json(401, { error: 'Incorrect email or password' })
@@ -211,6 +213,23 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
       const scan: FakeScan = { id: nextId(), status: 'PENDING', sourceFileName: earlier.sourceFileName, createdAt: new Date().toISOString(), completedAt: null, findingCount: 0 }
       project.scans.unshift(scan)
       return json(202, { scan })
+    },
+    // Tracker 13.2: the report file, with the backend's checks and file name (a small stand-in body).
+    'GET /api/scans/:id/report': (_body, { id, format }) => {
+      if (!session) return signInRequired()
+      const owner = [...projects.values()].find((p) => p.ownerId === session!.id && p.scans.some((s) => s.id === id))
+      const scan = owner?.scans.find((s) => s.id === id)
+      if (!owner || !scan) return notFound()
+      if (format !== 'csv' && format !== 'pdf') return json(400, { error: 'Invalid input', details: [{ field: 'format', message: 'Use csv or pdf.' }] })
+      if (scan.status !== 'COMPLETED' && scan.status !== 'PARTIAL') {
+        return json(409, { error: 'The report is available once the scan has finished (completed or partial).' })
+      }
+      const slug = owner.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'report'
+      const filename = `depguard-${slug}-${scan.createdAt.slice(0, 10)}.${format}`
+      return new Response(new Blob([format === 'pdf' ? '%PDF-1.7' : 'severity,package']), {
+        status: 200,
+        headers: { 'Content-Type': format === 'pdf' ? 'application/pdf' : 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${filename}"` },
+      })
     },
     // Tracker 12.2. Page tests that open a finding override this.
     'GET /api/findings/:id': () => (session ? notFound() : signInRequired()),

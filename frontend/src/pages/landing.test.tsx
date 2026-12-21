@@ -160,13 +160,23 @@ describe('landing page (/, tracker 12.3, wireframe 1)', () => {
 
     // Every icon and the floating figures are decoration: screen readers get the text only.
     const icons = [...main.querySelectorAll('svg')]
-    expect(icons.length).toBeGreaterThanOrEqual(9) // 3 steps, 4 features, 2 notes
+    expect(icons.length).toBeGreaterThanOrEqual(10) // 3 steps, 5 features, 2 notes
     expect(icons.filter((svg) => !svg.closest('[aria-hidden="true"]'))).toEqual([])
 
     const steps = within(screen.getByRole('list', { name: 'How it works' })).getAllByRole('listitem')
     expect(steps.map((step) => step.querySelector('svg') !== null)).toEqual([true, true, true])
 
     const features = within(screen.getByRole('heading', { name: 'What you get' }).closest('section')!).getAllByRole('listitem')
-    expect(features.map((feature) => feature.querySelector('svg') !== null)).toEqual([true, true, true, true])
+    expect(features.map((feature) => feature.querySelector('svg') !== null)).toEqual([true, true, true, true, true])
+  })
+
+  it('lists report export now that it is built (tracker 13.2, D45: only built features)', async () => {
+    fakeServer()
+    renderAt('/')
+    await hero()
+
+    const features = within(screen.getByRole('heading', { name: 'What you get' }).closest('section')!)
+    expect(features.getByRole('heading', { name: 'CSV and PDF export' })).toBeInTheDocument()
+    expect(features.getByText('Download a scan as a PDF to share or attach to a review, or as a CSV for spreadsheets.')).toBeInTheDocument()
   })
 })

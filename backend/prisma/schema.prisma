@@ -40,7 +40,10 @@ model User {
   id           String    @id @default(uuid())
   name         String
   email        String    @unique
-  passwordHash String
+  /// null for an account made with GitHub (tracker 13.3, D48).
+  passwordHash String?
+  /// GitHub's numeric account id, as text; null for a password account.
+  githubId     String?   @unique
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   projects     Project[]

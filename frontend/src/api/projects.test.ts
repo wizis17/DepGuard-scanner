@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createProject, deleteProject, getProject, listProjects, rescan, startScan, updateProject } from './projects'
+import { createProject, deleteProject, downloadReport, getProject, listProjects, rescan, startScan, updateProject } from './projects'
 
 const project = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -197,5 +197,42 @@ describe('rescan (tracker 12.4)', () => {
     const fetchMock = fetchReturning(json(202, { scan: queued }))
     await rescan('a/../b', fetchMock)
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('/api/scans/a%2F..%2Fb/rescan')
+  })
+})
+
+describe('downloadReport (tracker 13.2)', () => {
+  // A string body: jsdom's Blob isn't the Blob Node's Response reads.
+  const file = (headers: Record<string, string>) => new Response('%PDF-1.7', { status: 200, headers: { 'Content-Type': 'application/pdf', ...headers } })
+
+  it("asks for the format and gives the file with the server's name for it", async () => {
+    const fetchMock = fetchReturning(file({ 'Content-Disposition': 'attachment; filename="depguard-shop-api-2026-12-01.pdf"' }))
+
+    const result = await downloadReport('scan-1', 'pdf', fetchMock)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/scans/scan-1/report?format=pdf', undefined)
+    if (!result.ok) throw new Error('expected a file')
+    expect(result.value.filename).toBe('depguard-shop-api-2026-12-01.pdf')
+    expect(await result.value.blob.text()).toBe('%PDF-1.7')
+  })
+
+  it('falls back to a plain name when the server gives none', async () => {
+    const result = await downloadReport('scan-1', 'csv', fetchReturning(file({})))
+
+    expect(result.ok && result.value.filename).toBe('depguard-report.csv')
+  })
+
+  it('reports the failures like the other calls', async () => {
+    expect(await downloadReport('s', 'csv', fetchReturning(json(401, {})))).toEqual({ ok: false, kind: 'signed-out' })
+    expect(await downloadReport('s', 'csv', fetchReturning(json(404, {})))).toEqual({ ok: false, kind: 'not-found' })
+    expect(await downloadReport('s', 'csv', fetchReturning(json(409, {})))).toEqual({ ok: false, kind: 'conflict' })
+    expect(await downloadReport('s', 'csv', fetchReturning(json(500, {})))).toEqual({ ok: false, kind: 'unavailable' })
+    expect(await downloadReport('s', 'csv', fetchReturning('network-error'))).toEqual({ ok: false, kind: 'unavailable' })
+    expect(await downloadReport('s', 'csv', fetchReturning(json(429, {})))).toEqual({ ok: false, kind: 'too-many' })
+  })
+
+  it('reports the server as unavailable when the connection drops while the file comes in', async () => {
+    const cut = { ok: true, status: 200, headers: new Headers(), blob: () => Promise.reject(new TypeError('network error')) } as unknown as Response
+
+    expect(await downloadReport('s', 'pdf', fetchReturning(cut))).toEqual({ ok: false, kind: 'unavailable' })
   })
 })

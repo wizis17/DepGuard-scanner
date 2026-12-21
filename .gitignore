@@ -19,6 +19,8 @@ uploads/
 reports/
 # ...but keep the daily/weekly progress reports (practicum evidence)
 !docs/reports/
+# ...and the report-export source code (tracker 13.2)
+!backend/src/modules/reports/
 
 # Logs
 logs/

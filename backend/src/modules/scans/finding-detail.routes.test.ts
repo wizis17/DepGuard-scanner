@@ -76,7 +76,17 @@ describe("GET /api/findings/:findingId (tracker 12.2)", () => {
       ],
       morePaths: false,
       pathsRecorded: true,
+      remediation: { kind: "override", packageName: "ms", fixedVersion: "2.0.1", parent: "debug", override: '"overrides": { "debug": { "ms": "2.0.1" } }', command: "npm install" },
     });
+  });
+
+  it("suggests the upgrade command for a direct package (tracker 13.1)", async () => {
+    const built = await aliceAndBob();
+    const { idOf } = await scanWithFindings(built);
+
+    const res = await built.alice.get(`/api/findings/${idOf("GHSA-lodash")}`).expect(200);
+
+    expect(res.body.finding.remediation).toEqual({ kind: "upgrade", packageName: "lodash", fixedVersion: "4.17.21", command: "npm install lodash@4.17.21" });
   });
 
   it("needs a session, and gives the same 404 for another user's finding, an unknown id and a non-UUID", async () => {

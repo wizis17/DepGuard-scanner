@@ -514,7 +514,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "minimist",
+        "fixedVersion": "1.2.6",
+        "parent": "mkdirp",
+        "override": "\"overrides\": { \"mkdirp\": { \"minimist\": \"1.2.6\" } }",
+        "command": "npm install"
+      }
     },
     "sample-2": {
       "id": "sample-2",
@@ -622,7 +630,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "lodash",
+        "fixedVersion": "4.17.21",
+        "command": "npm install lodash@4.17.21"
+      }
     },
     "sample-3": {
       "id": "sample-3",
@@ -686,7 +700,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "lodash",
+        "fixedVersion": "4.18.0",
+        "command": "npm install lodash@4.18.0"
+      }
     },
     "sample-4": {
       "id": "sample-4",
@@ -790,7 +810,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "semver",
+        "fixedVersion": "5.7.2",
+        "command": "npm install semver@5.7.2"
+      }
     },
     "sample-5": {
       "id": "sample-5",
@@ -868,7 +894,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "body-parser",
+        "fixedVersion": "1.20.9",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"body-parser\": \"1.20.9\" } }",
+        "command": "npm install"
+      }
     },
     "sample-6": {
       "id": "sample-6",
@@ -930,7 +964,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "body-parser",
+        "fixedVersion": "1.20.3",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"body-parser\": \"1.20.3\" } }",
+        "command": "npm install"
+      }
     },
     "sample-7": {
       "id": "sample-7",
@@ -1006,7 +1048,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "path-to-regexp",
+        "fixedVersion": "0.1.13",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"path-to-regexp\": \"0.1.13\" } }",
+        "command": "npm install"
+      }
     },
     "sample-8": {
       "id": "sample-8",
@@ -1094,7 +1144,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "path-to-regexp",
+        "fixedVersion": "0.1.10",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"path-to-regexp\": \"0.1.10\" } }",
+        "command": "npm install"
+      }
     },
     "sample-9": {
       "id": "sample-9",
@@ -1164,7 +1222,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "path-to-regexp",
+        "fixedVersion": "0.1.12",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"path-to-regexp\": \"0.1.12\" } }",
+        "command": "npm install"
+      }
     },
     "sample-10": {
       "id": "sample-10",
@@ -1294,7 +1360,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "qs",
+        "fixedVersion": "6.7.3",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"qs\": \"6.7.3\" } }",
+        "command": "npm install"
+      }
     },
     "sample-11": {
       "id": "sample-11",
@@ -1366,7 +1440,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "express",
+        "fixedVersion": "4.19.2",
+        "command": "npm install express@4.19.2"
+      }
     },
     "sample-12": {
       "id": "sample-12",
@@ -1486,7 +1566,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "lodash",
+        "fixedVersion": "4.17.21",
+        "command": "npm install lodash@4.17.21"
+      }
     },
     "sample-13": {
       "id": "sample-13",
@@ -1898,7 +1984,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "lodash",
+        "fixedVersion": "4.17.23",
+        "command": "npm install lodash@4.17.23"
+      }
     },
     "sample-14": {
       "id": "sample-14",
@@ -1986,7 +2078,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "semver",
+        "fixedVersion": "5.7.3",
+        "command": "npm install semver@5.7.3"
+      }
     },
     "sample-15": {
       "id": "sample-15",
@@ -2068,7 +2166,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "qs",
+        "fixedVersion": "6.16.0",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"qs\": \"6.16.0\" } }",
+        "command": "npm install"
+      }
     },
     "sample-16": {
       "id": "sample-16",
@@ -2154,7 +2260,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "qs",
+        "fixedVersion": "6.16.1",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"qs\": \"6.16.1\" } }",
+        "command": "npm install"
+      }
     },
     "sample-17": {
       "id": "sample-17",
@@ -2236,7 +2350,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "qs",
+        "fixedVersion": "6.14.1",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"qs\": \"6.14.1\" } }",
+        "command": "npm install"
+      }
     },
     "sample-18": {
       "id": "sample-18",
@@ -2292,7 +2414,13 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "upgrade",
+        "packageName": "express",
+        "fixedVersion": "4.20.0",
+        "command": "npm install express@4.20.0"
+      }
     },
     "sample-19": {
       "id": "sample-19",
@@ -2378,7 +2506,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "body-parser",
+        "fixedVersion": "1.20.6",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"body-parser\": \"1.20.6\" } }",
+        "command": "npm install"
+      }
     },
     "sample-20": {
       "id": "sample-20",
@@ -2440,7 +2576,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "cookie",
+        "fixedVersion": "0.7.0",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"cookie\": \"0.7.0\" } }",
+        "command": "npm install"
+      }
     },
     "sample-21": {
       "id": "sample-21",
@@ -2522,7 +2666,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "qs",
+        "fixedVersion": "6.14.2",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"qs\": \"6.14.2\" } }",
+        "command": "npm install"
+      }
     },
     "sample-22": {
       "id": "sample-22",
@@ -2608,7 +2760,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "send",
+        "fixedVersion": "0.19.0",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"send\": \"0.19.0\" } }",
+        "command": "npm install"
+      }
     },
     "sample-23": {
       "id": "sample-23",
@@ -2674,7 +2834,15 @@
         ]
       ],
       "morePaths": false,
-      "pathsRecorded": true
+      "pathsRecorded": true,
+      "remediation": {
+        "kind": "override",
+        "packageName": "serve-static",
+        "fixedVersion": "1.16.0",
+        "parent": "express",
+        "override": "\"overrides\": { \"express\": { \"serve-static\": \"1.16.0\" } }",
+        "command": "npm install"
+      }
     }
   }
 }

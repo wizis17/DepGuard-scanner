@@ -1,12 +1,24 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { signIn, type AuthFailure } from '../api/auth'
 import { useAuth } from '../auth/auth-context'
 import { byField } from '../components/field-errors'
 import { FormAlert, SubmitButton, TextField } from '../components/form'
+import { GitHubButton } from '../components/GitHubButton'
 import { AuthCard, linkClass } from './AuthCard'
 
+/** Why a GitHub sign-in sent the person back here (`?github=`, set by the server's callback, D48). */
+const GITHUB_MESSAGES: Record<string, string> = {
+  'existing-account': 'An account with this email already exists. Sign in with your password.',
+  'no-email': 'Your GitHub account has no verified email. Add one on GitHub, or sign up with a password.',
+  cancelled: 'GitHub sign-in was cancelled.',
+  'rate-limited': 'Too many sign-in attempts. Try again in 15 minutes.',
+}
+const GITHUB_FAILED = "GitHub sign-in didn't work. Try again."
+
 export function SignInPage() {
+  const [params] = useSearchParams()
+  const githubReason = params.get('github')
   const { signedIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -44,7 +56,11 @@ export function SignInPage() {
         </>
       }
     >
+      <GitHubButton />
       <form noValidate onSubmit={submit} className="grid gap-4">
+        {githubReason !== null && failure === null && (
+          <FormAlert title={Object.hasOwn(GITHUB_MESSAGES, githubReason) ? GITHUB_MESSAGES[githubReason]! : GITHUB_FAILED} />
+        )}
         {failure?.kind === 'wrong-credentials' && (
           // Same message for an unknown email and a wrong password: it must not reveal which
           // emails have accounts (guide D16), so no single field is marked.
