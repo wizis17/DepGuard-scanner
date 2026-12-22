@@ -61,7 +61,9 @@ const checkScanBody: RequestHandler = (req, res, next) => {
 
 /**
  * "Scan a GitHub repository" (tracker 13.4, D49): find a public repo's lockfiles, then scan one.
- * Mounted at /api/projects. In order: session, ownership (someone else's project never costs a
+ * `projects` is mounted at /api/projects, `github` at /api/github: finding a repo's lockfiles
+ * without a project is the Projects page's "Scan a repo" (tracker 13.5), so a project is made only
+ * for a repo that can be scanned. Both share one hourly count. In order: session, ownership (someone else's project never costs a
  * GitHub call), the body's checks, the person's token, then the hourly limit, so only requests that
  * reach GitHub count. Without a connection the limit is lower: those requests share GitHub's 60 an
  * hour for the whole server, and one person must not be able to spend them all.
@@ -85,6 +87,7 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
     message: { error: GITHUB_TEXT.tooManyImports },
   });
   const before = (check: RequestHandler) => [requireAuth(tokens), owned, check, withToken, limiter];
+  const projectless = Router();
 
   /** GitHub's problem as an answer; a token GitHub refuses is forgotten. Other errors go on to Express. */
   async function answerError(error: unknown, res: Response, next: NextFunction, token: string | null) {
@@ -94,7 +97,7 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
     res.status(status).json(body);
   }
 
-  router.post("/:projectId/github/lockfiles", ...before(checkLockfilesBody), async (_req, res, next) => {
+  const findLockfiles: RequestHandler = async (_req, res, next) => {
     const { repo, branch } = res.locals.githubInput as LockfilesInput;
     const token = res.locals.githubToken as string | null;
     try {
@@ -104,7 +107,10 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
     } catch (error) {
       await answerError(error, res, next, token);
     }
-  });
+  };
+
+  router.post("/:projectId/github/lockfiles", ...before(checkLockfilesBody), findLockfiles);
+  projectless.post("/lockfiles", requireAuth(tokens), checkLockfilesBody, withToken, limiter, findLockfiles);
 
   router.post("/:projectId/github/scans", ...before(checkScanBody), async (req, res, next) => {
     const { repo, branch, commit, path } = res.locals.githubInput as ScanInput;
@@ -138,5 +144,5 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
     }
   });
 
-  return router;
+  return { projects: router, github: projectless };
 }

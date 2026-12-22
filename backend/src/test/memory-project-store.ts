@@ -37,12 +37,20 @@ type MemoryDependency = DependencyRow & { requiredBy: string[] };
 
 interface Row {
   userId: string;
-  project: Omit<ProjectSummary, "lastScanAt">;
+  project: Omit<ProjectSummary, "lastScanAt" | "linkedRepo">;
   scans: ScanSummary[]; // newest first
   order: number; // breaks ties when two projects change in the same millisecond
 }
 
-const summary = (row: Row): ProjectSummary => ({ ...row.project, lastScanAt: row.scans[0]?.createdAt ?? null });
+function summary(row: Row): ProjectSummary {
+  const newest = row.scans[0];
+  const source = newest?.source;
+  return {
+    ...row.project,
+    lastScanAt: newest?.createdAt ?? null,
+    linkedRepo: source ? { repo: source.repo, ref: source.ref, path: newest.sourceFileName } : null,
+  };
+}
 
 /**
  * Projects and scans kept in Maps, plus an ownership store that reads the same Maps.

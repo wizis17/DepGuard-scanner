@@ -105,7 +105,18 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     })
   })
 
-  const summary = ({ ownerId: _owner, scans, ...p }: FakeProject) => ({ ...p, lastScanAt: scans[0]?.createdAt ?? null })
+  const summary = ({ ownerId: _owner, scans, ...p }: FakeProject) => {
+    const newest = scans[0]
+    const linkedRepo = newest?.source ? { repo: newest.source.repo, ref: newest.source.ref, path: newest.sourceFileName } : null
+    return { ...p, lastScanAt: newest?.createdAt ?? null, linkedRepo }
+  }
+  /** The backend's lockfile search, for any repo link. */
+  const lockfilesAnswer = (repo: unknown, branch: unknown) => {
+    const name = /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(repo ?? '').trim())?.[1]
+    if (!name) return json(400, { error: 'Invalid input', details: [{ field: 'repo', message: 'Paste a GitHub repository link, like https://github.com/owner/repo.' }] })
+    const chosen = typeof branch === 'string' && branch.trim() ? branch.trim() : 'main'
+    return json(200, { repo: name, branch: chosen, commit: FAKE_COMMIT, lockfiles: github.lockfiles ?? ['package-lock.json'], truncated: false })
+  }
   const mine = (id: string) => {
     const project = projects.get(id)
     return project && session && project.ownerId === session.id ? project : undefined
@@ -143,11 +154,10 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     'POST /api/projects/:id/github/lockfiles': ({ repo, branch }, { id }) => {
       if (!session) return signInRequired()
       if (!mine(id!)) return notFound()
-      const name = /^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(String(repo ?? '').trim())?.[1]
-      if (!name) return json(400, { error: 'Invalid input', details: [{ field: 'repo', message: 'Paste a GitHub repository link, like https://github.com/owner/repo.' }] })
-      const chosen = typeof branch === 'string' && branch.trim() ? branch.trim() : 'main'
-      return json(200, { repo: name, branch: chosen, commit: FAKE_COMMIT, lockfiles: github.lockfiles ?? ['package-lock.json'], truncated: false })
+      return lockfilesAnswer(repo, branch)
     },
+    // Tracker 13.5: "Scan a repo" on the Projects page looks before a project exists.
+    'POST /api/github/lockfiles': ({ repo, branch }) => (session ? lockfilesAnswer(repo, branch) : signInRequired()),
     'POST /api/projects/:id/github/scans': ({ repo, branch, commit, path }, { id }) => {
       if (!session) return signInRequired()
       const project = mine(id!)
@@ -407,6 +417,13 @@ export function fakeServer({ signedIn = false, projects: seed = [] as SeedProjec
     },
     scanFileNames(projectId: string) {
       return projects.get(projectId)?.scans.map((s) => s.sourceFileName) ?? []
+    },
+    projectName(projectId: string) {
+      return projects.get(projectId)?.name
+    },
+    /** Newest first. */
+    scanSources(projectId: string) {
+      return projects.get(projectId)?.scans.map((s) => s.source) ?? []
     },
   }
 }

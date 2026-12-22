@@ -64,6 +64,27 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     expect(listed?.lastScanAt).toEqual(new Date("2026-12-01T14:32:00Z"));
   });
 
+  it("links a project to the repo of its newest scan when that scan came from GitHub (tracker 13.5)", async () => {
+    const project = await store.create(alice, { name: "shop-api", description: null });
+    expect(project.linkedRepo).toBeNull();
+    await prisma.scan.create({
+      data: {
+        projectId: project.id,
+        sourceFileName: "apps/web/package-lock.json",
+        sourceRepo: "octo/shop",
+        sourceRef: "main",
+        sourceCommit: "a".repeat(40),
+        createdAt: new Date("2026-12-01T09:00:00Z"),
+      },
+    });
+    const [linked] = await store.listForUser(alice);
+    expect(linked?.linkedRepo).toEqual({ repo: "octo/shop", ref: "main", path: "apps/web/package-lock.json" });
+
+    // A newer upload: the project is now fed by hand, so it isn't linked any more.
+    await prisma.scan.create({ data: { projectId: project.id, sourceFileName: "package-lock.json", createdAt: new Date("2026-12-02T09:00:00Z") } });
+    expect((await store.get(project.id, alice))?.linkedRepo).toBeNull();
+  });
+
   it("gives each scan its number of findings, so a finished scan with findings never looks clean (D36)", async () => {
     const project = await store.create(alice, { name: "shop-api", description: null });
     const clean = await prisma.scan.create({ data: { projectId: project.id, sourceFileName: "package-lock.json", status: "COMPLETED" } });

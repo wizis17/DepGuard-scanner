@@ -7,7 +7,7 @@ const summaryFields = {
   description: true,
   createdAt: true,
   updatedAt: true,
-  scans: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
+  scans: { select: { createdAt: true, sourceFileName: true, sourceRepo: true, sourceRef: true }, orderBy: { createdAt: "desc" }, take: 1 },
 } as const;
 
 const scanFields = {
@@ -47,10 +47,13 @@ const toScan = ({
   source: toSource({ sourceRepo, sourceRef, sourceCommit }),
 });
 
-type SummaryRow = Omit<ProjectSummary, "lastScanAt"> & { scans: { createdAt: Date }[] };
+type NewestScan = { createdAt: Date; sourceFileName: string; sourceRepo: string | null; sourceRef: string | null };
+type SummaryRow = Omit<ProjectSummary, "lastScanAt" | "linkedRepo"> & { scans: NewestScan[] };
 
 function toSummary({ scans, ...project }: SummaryRow): ProjectSummary {
-  return { ...project, lastScanAt: scans[0]?.createdAt ?? null };
+  const newest = scans[0];
+  const linkedRepo = newest?.sourceRepo && newest.sourceRef ? { repo: newest.sourceRepo, ref: newest.sourceRef, path: newest.sourceFileName } : null;
+  return { ...project, lastScanAt: newest?.createdAt ?? null, linkedRepo };
 }
 
 /** Every query has `userId` in its WHERE clause, so it can only see the caller's own projects. */

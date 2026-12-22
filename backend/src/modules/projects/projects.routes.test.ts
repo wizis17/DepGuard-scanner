@@ -34,6 +34,7 @@ describe("POST /api/projects", () => {
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         lastScanAt: null,
+        linkedRepo: null,
       },
     });
   });
@@ -62,6 +63,36 @@ describe("POST /api/projects", () => {
     const res = await alice.post("/api/projects").send({ name: "x".repeat(101) });
     expect(res.status).toBe(400);
     expect(res.body.details).toEqual([{ field: "name", message: "Name is too long (100 characters max)" }]);
+  });
+});
+
+describe("A project's linked repo (tracker 13.5)", () => {
+  it("lists the repo, branch and lockfile of the newest scan when it came from GitHub", async () => {
+    const { alice, projects } = await aliceAndBob();
+    const project = await createProject(alice, { name: "shop" });
+    const aliceId = (await alice.get("/api/auth/me")).body.user.id as string;
+    await projects.store.addScan(project.id, aliceId, {
+      sourceFileName: "package-lock.json",
+      dependencies: [],
+      source: { repo: "octo/shop", ref: "main", commit: "b".repeat(40) },
+    });
+
+    const res = await alice.get("/api/projects").expect(200);
+
+    expect(res.body.projects[0].linkedRepo).toEqual({ repo: "octo/shop", ref: "main", path: "package-lock.json" });
+  });
+
+  it("isn't linked once a newer scan was uploaded by hand", async () => {
+    const { alice, projects } = await aliceAndBob();
+    const project = await createProject(alice, { name: "shop" });
+    const aliceId = (await alice.get("/api/auth/me")).body.user.id as string;
+    const source = { repo: "octo/shop", ref: "main", commit: "b".repeat(40) };
+    await projects.store.addScan(project.id, aliceId, { sourceFileName: "package-lock.json", dependencies: [], source });
+    await projects.store.addScan(project.id, aliceId, { sourceFileName: "package-lock.json", dependencies: [] });
+
+    const res = await alice.get("/api/projects").expect(200);
+
+    expect(res.body.projects[0].linkedRepo).toBeNull();
   });
 });
 

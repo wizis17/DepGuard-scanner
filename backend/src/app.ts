@@ -37,9 +37,11 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }
   const connection = createGitHubConnectionRouters({ github, ownership: projects.ownership, secureCookies: auth.secureCookies }, auth.tokens);
   app.use("/api/auth/github/callback/connect", connection.callback);
   app.use("/api/auth", createAuthRouter({ ...auth, githubConnect: Boolean(github.connections && github.connect) }));
+  const imports = createGitHubImportRouter({ github, projects }, auth.tokens);
+  app.use("/api/github", imports.github);
   app.use("/api/github", connection.api);
   // Before the projects router, whose requireAuth would otherwise answer first.
-  app.use("/api/projects", createGitHubImportRouter({ github, projects }, auth.tokens));
+  app.use("/api/projects", imports.projects);
   app.use("/api/projects", createProjectsRouter(projects, auth.tokens));
   app.use("/api/scans", createScansRouter(scans, auth.tokens));
   app.use("/api/findings", createFindingsRouter(scans, auth.tokens));

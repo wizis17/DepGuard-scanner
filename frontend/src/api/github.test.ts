@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { connectUrl, disconnectGitHub, findLockfiles, getConnection, listRepos, startGitHubScan } from './github'
+import { connectUrl, disconnectGitHub, findLockfiles, findRepoLockfiles, getConnection, listRepos, startGitHubScan } from './github'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
 const SHA = 'a'.repeat(40)
@@ -85,5 +85,23 @@ describe('GitHub API calls (tracker 13.4, D49)', () => {
 
   it('builds the connect link for a project', () => {
     expect(connectUrl('a b')).toBe('/api/github/connect?projectId=a%20b')
+  })
+})
+
+describe('"Scan a repo" on the Projects page (tracker 13.5)', () => {
+  it('finds lockfiles without a project', async () => {
+    const list = { repo: 'octo/shop', branch: 'main', commit: SHA, lockfiles: ['package-lock.json'], truncated: false }
+    const fetchMock = fetchReturning(json(200, list))
+
+    expect(await findRepoLockfiles({ repo: 'octo/shop' }, fetchMock)).toEqual({ ok: true, value: list })
+    expect(fetchMock).toHaveBeenCalledWith('/api/github/lockfiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repo: 'octo/shop' }),
+    })
+  })
+
+  it('connects GitHub and comes back to the Projects page when no project is given', () => {
+    expect(connectUrl()).toBe('/api/github/connect')
   })
 })
