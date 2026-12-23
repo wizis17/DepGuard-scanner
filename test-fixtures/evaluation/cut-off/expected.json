@@ -1,0 +1,8 @@
+{
+  "kind": "malformed",
+  "about": "The lockfile of \"vulnerable\", cut off halfway, as after a broken download.",
+  "rejected": {
+    "field": "lockfile",
+    "mentions": "JSON"
+  }
+}

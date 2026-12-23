@@ -1,0 +1,52 @@
+{
+  "kind": "vulnerable",
+  "about": "Three packages, each at a version with one published advisory.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 6,
+  "status": "COMPLETED",
+  "findings": [
+    {
+      "package": "minimist",
+      "version": "1.2.5",
+      "advisory": "GHSA-xvch-5gv4-984h",
+      "severity": "CRITICAL",
+      "fixedVersion": "1.2.6",
+      "via": [
+        "minimist"
+      ],
+      "source": "https://github.com/advisories/GHSA-xvch-5gv4-984h"
+    },
+    {
+      "package": "braces",
+      "version": "3.0.2",
+      "advisory": "GHSA-grv7-fg5c-xmjg",
+      "severity": "HIGH",
+      "fixedVersion": "3.0.3",
+      "via": [
+        "braces"
+      ],
+      "source": "https://github.com/advisories/GHSA-grv7-fg5c-xmjg"
+    },
+    {
+      "package": "json5",
+      "version": "2.2.1",
+      "advisory": "GHSA-9c47-m6qq-7p4h",
+      "severity": "HIGH",
+      "fixedVersion": "2.2.2",
+      "via": [
+        "json5"
+      ],
+      "source": "https://github.com/advisories/GHSA-9c47-m6qq-7p4h"
+    }
+  ],
+  "notAffected": [
+    {
+      "package": "braces",
+      "version": "3.0.2",
+      "advisory": "GHSA-vfj7-8cjw-p6xm",
+      "reason": "withdrawn",
+      "source": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm"
+    }
+  ],
+  "skipped": []
+}

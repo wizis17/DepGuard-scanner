@@ -1,0 +1,23 @@
+{
+  "kind": "transitive",
+  "about": "The project installs only mkdirp; mkdirp brings in the vulnerable minimist (held at 1.2.5 with overrides).",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 2,
+  "status": "COMPLETED",
+  "findings": [
+    {
+      "package": "minimist",
+      "version": "1.2.5",
+      "advisory": "GHSA-xvch-5gv4-984h",
+      "severity": "CRITICAL",
+      "fixedVersion": "1.2.6",
+      "via": [
+        "mkdirp",
+        "minimist"
+      ],
+      "source": "https://github.com/advisories/GHSA-xvch-5gv4-984h"
+    }
+  ],
+  "notAffected": [],
+  "skipped": []
+}

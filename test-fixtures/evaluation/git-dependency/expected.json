@@ -1,0 +1,27 @@
+{
+  "kind": "incomplete",
+  "about": "One package comes from GitHub, so it cannot be checked; the other one is vulnerable.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 1,
+  "status": "PARTIAL",
+  "findings": [
+    {
+      "package": "minimist",
+      "version": "1.2.5",
+      "advisory": "GHSA-xvch-5gv4-984h",
+      "severity": "CRITICAL",
+      "fixedVersion": "1.2.6",
+      "via": [
+        "minimist"
+      ],
+      "source": "https://github.com/advisories/GHSA-xvch-5gv4-984h"
+    }
+  ],
+  "notAffected": [],
+  "skipped": [
+    {
+      "path": "node_modules/is-number",
+      "reason": "not from the npm registry"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "kind": "no-fix",
+  "about": "An advisory with no fixed version: the fixed version must stay empty, never invented.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 1,
+  "status": "COMPLETED",
+  "findings": [
+    {
+      "package": "ip",
+      "version": "2.0.1",
+      "advisory": "GHSA-2p57-rm9w-gvfp",
+      "severity": "HIGH",
+      "fixedVersion": null,
+      "via": [
+        "ip"
+      ],
+      "source": "https://github.com/advisories/GHSA-2p57-rm9w-gvfp"
+    }
+  ],
+  "notAffected": [],
+  "skipped": []
+}

@@ -18,7 +18,8 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
-    "db:test:prepare": "node scripts/prepare-test-db.mjs"
+    "db:test:prepare": "node scripts/prepare-test-db.mjs",
+    "eval:save-osv": "node scripts/save-evaluation-osv.mjs"
   },
   "author": "",
   "license": "UNLICENSED",

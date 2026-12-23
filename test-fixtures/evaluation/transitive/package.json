@@ -1,0 +1,11 @@
+{
+  "name": "eval-transitive",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "mkdirp": "0.5.5"
+  },
+  "overrides": {
+    "minimist": "1.2.5"
+  }
+}

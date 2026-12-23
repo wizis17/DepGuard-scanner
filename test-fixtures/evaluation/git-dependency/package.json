@@ -1,0 +1,9 @@
+{
+  "name": "eval-git-dependency",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "is-number": "github:jonschlinkert/is-number#7.0.0",
+    "minimist": "1.2.5"
+  }
+}

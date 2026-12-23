@@ -1,0 +1,10 @@
+{
+  "name": "eval-patched",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "minimist": "1.2.8",
+    "braces": "3.0.3",
+    "json5": "2.2.3"
+  }
+}

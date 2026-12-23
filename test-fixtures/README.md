@@ -107,6 +107,10 @@ Made 2026-12-16 with npm 11.17.0, lockfileVersion 3, by `npm install --package-l
 
 It is the public sample report (tracker 12.3, guide D43): scanned through DepGuard on 2026-12-16, it gave 23 findings (1 Critical, 9 High, 7 Medium, 6 Low) in 10 packages, stored in `frontend/src/sample/sample-report.data.json`. To refresh the sample: upload both files to a project, then save `GET /api/scans/:id`, `/findings` and each `GET /api/findings/:id` in the same shape, with ids replaced by `sample-1` … (the sample's own tests check the counts and that no database ids are left).
 
+### `evaluation/`
+
+The controlled test set (tracker 14.1): ten projects with expected answers. See [evaluation/README.md](evaluation/README.md).
+
 ### `npm-out-of-sync`
 
 Made 2026-12-12 with npm 11.17.0, lockfileVersion 3. The lockfile is real npm output for `debug` 2.6.9, `lodash` 4.17.20 and `ms` 2.0.0 (dependencies) and `@types/ms` 0.7.34 (devDependencies). Afterwards `package.json` was edited **without** running `npm install`, as happens in real projects: `express` added, `lodash` raised to `^4.17.21`, `debug` removed, `ms` moved to devDependencies. It tests the package.json check (tracker 8.2).

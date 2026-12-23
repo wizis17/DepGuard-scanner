@@ -34,8 +34,8 @@
 
 **Interfaces:** `expected.json` is `{ kind, about, sourceCheckedOn, packages, status, findings[], notAffected[], skipped[] }`, or `{ kind, about, rejected: { field, mentions } }`. `answers.json` is `{ savedOn, answers: { "<name>@<version>": [{ id, modified }] } }`.
 
-- [ ] Make the projects and write the expected answers from GitHub's data
-- [ ] Write the script; run it; 26 packages and 17 records are saved
+- [x] Make the projects and write the expected answers from GitHub's data
+- [x] Write the script; run it; 26 packages and 17 records are saved
 
 ### Task 2: Run the set through DepGuard
 
@@ -50,7 +50,7 @@ savedOsvFetch(without?: string): typeof fetch   // `without`: leave one "<name>@
 runEvaluationCase(c: EvaluationCase, fetch: typeof globalThis.fetch): Promise<EvaluationResult>
 ```
 
-- [ ] Tests first: every case equals its expected answer; the guide's six kinds are present; no `notAffected` line is reported and the matcher says `not-affected` for it; each such line names a real package and record; a missing saved answer gives `PARTIAL`
-- [ ] See them fail, write the helper, see them pass
-- [ ] Plant bugs in copies of the matcher and runner; each must fail the set
-- [ ] Full backend suite, typecheck; daily report, tracker, guide D51
+- [x] Tests first: every case equals its expected answer; the guide's six kinds are present; no `notAffected` line is reported and the matcher says `not-affected` for it; each such line names a real package and record; a missing saved answer gives `PARTIAL`
+- [x] See them fail, write the helper, see them pass
+- [x] Plant bugs in copies of the matcher and runner; each must fail the set
+- [x] Full backend suite, typecheck; daily report, tracker, guide D51
