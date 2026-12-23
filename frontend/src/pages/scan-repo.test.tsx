@@ -34,11 +34,13 @@ async function openProjects(seed: Seed = {}, path = '/projects') {
 
 async function openDialog(seed: Seed = {}) {
   const opened = await openProjects(seed)
-  await opened.user.click(screen.getByRole('button', { name: 'Scan a repo' }))
+  await opened.user.click(pageButton())
   const dialog = await screen.findByRole('dialog', { name: 'Scan a repo' })
   return { ...opened, dialog }
 }
 
+/** The page's own button; the sidebar has one too (tracker 13.6). */
+const pageButton = () => within(screen.getByRole('main')).getByRole('button', { name: 'Scan a repo' })
 const linkField = () => screen.getByLabelText('Repository link')
 const scanLink = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Scan link' })
 const github = (settings: FakeGitHub) => ({ github: settings })
@@ -50,7 +52,7 @@ describe('"Scan a repo" on the Projects page (tracker 13.5)', () => {
     await user.keyboard('{Escape}')
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scan a repo' })).toHaveFocus()
+    expect(pageButton()).toHaveFocus()
   })
 
   it('scans a pasted public link into a new project named after the repo, then opens the scan', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { createProject, listProjects, type ApiFailure, type Project, type ProjectInput } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
@@ -9,7 +9,7 @@ import { GitHubMark } from '../components/GitHubMark'
 import { connectNotice } from '../components/github-notice'
 import { ProjectForm } from '../components/ProjectForm'
 import { ScanNow } from '../components/ScanNow'
-import { ScanRepoDialog } from '../components/ScanRepoDialog'
+import { useScanRepo } from '../components/scan-repo-context'
 import { formatDateTime } from '../format'
 import { linkClass } from './AuthCard'
 
@@ -21,16 +21,20 @@ export function ProjectsPage() {
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [creating, setCreating] = useState(false)
-  // Coming back from GitHub's "Connect" page opens "Scan a repo" again, with what happened.
+  // "Scan a repo" lives in the app frame (tracker 13.6). Coming back from GitHub's "Connect" page
+  // opens it again, with what happened.
+  const scanRepo = useScanRepo()
+  const openScanRepo = () => scanRepo.open()
   const [searchParams, setSearchParams] = useSearchParams()
   const githubParam = searchParams.get('github')
-  const [scanRepo, setScanRepo] = useState(() => (githubParam === null ? null : { notice: connectNotice(githubParam) }))
-  const opener = useRef<HTMLElement | null>(null)
+  const { open } = scanRepo
 
   useEffect(() => {
+    if (githubParam === null) return
+    open(connectNotice(githubParam))
     // Said once; a reload or a shared link shouldn't say it again.
-    if (githubParam !== null) setSearchParams({}, { replace: true })
-  }, [githubParam, setSearchParams])
+    setSearchParams({}, { replace: true })
+  }, [githubParam, open, setSearchParams])
 
   const fetchProjects = useCallback(async () => {
     const result = await listProjects()
@@ -39,6 +43,8 @@ export function ProjectsPage() {
     return { status: 'failed' } as const
   }, [sessionEnded])
 
+  // Loaded again each time "Scan a repo" closes: a project made there whose scan didn't start shows up.
+  const { closedCount } = scanRepo
   useEffect(() => {
     let current = true
     void fetchProjects().then((next) => {
@@ -47,19 +53,7 @@ export function ProjectsPage() {
     return () => {
       current = false
     }
-  }, [fetchProjects])
-
-  function openScanRepo() {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setScanRepo({ notice: null })
-  }
-
-  const closeScanRepo = useCallback(() => {
-    setScanRepo(null)
-    opener.current?.focus()
-    // A project made in the dialog whose scan didn't start should show up behind it.
-    void fetchProjects().then(setLoad)
-  }, [fetchProjects])
+  }, [fetchProjects, closedCount])
 
   async function create(values: ProjectInput): Promise<ApiFailure | null> {
     const result = await createProject(values)
@@ -103,8 +97,6 @@ export function ProjectsPage() {
     )
   }
 
-  const dialog = scanRepo && <ScanRepoDialog projects={load.projects} notice={scanRepo.notice} onClose={closeScanRepo} onSignedOut={sessionEnded} />
-
   if (load.projects.length === 0) {
     return (
       <main className="mx-auto max-w-md px-4 py-12 sm:px-0">
@@ -131,7 +123,6 @@ export function ProjectsPage() {
             See a sample report
           </Link>
         </p>
-        {dialog}
       </main>
     )
   }
@@ -206,7 +197,6 @@ export function ProjectsPage() {
           </li>
         ))}
       </ul>
-      {dialog}
     </main>
   )
 }

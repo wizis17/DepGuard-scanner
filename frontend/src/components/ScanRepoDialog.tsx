@@ -13,7 +13,7 @@ import {
   type LockfileList,
   type RepoListItem,
 } from '../api/github'
-import { createProject, type ApiFailure, type Project } from '../api/projects'
+import { createProject, listProjects, type ApiFailure, type Project } from '../api/projects'
 import { formatDateTime } from '../format'
 import { primaryButton, secondaryButton } from './button-styles'
 import { FormAlert, TextField } from './form'
@@ -44,7 +44,6 @@ function projectNameFor(repo: string, path: string) {
 }
 
 interface ScanRepoDialogProps {
-  projects: Project[]
   /** Said once after coming back from GitHub (?github=…). */
   notice: string | null
   onClose(): void
@@ -52,12 +51,16 @@ interface ScanRepoDialogProps {
 }
 
 /**
- * "Scan a repo" on the Projects page (tracker 13.5): pick one of your repos, or paste a public
- * link; DepGuard finds the lockfile, makes a project named after the repo (or uses the one already
- * linked to it), starts the scan and opens it. Nothing is made for a repo that can't be scanned.
+ * "Scan a repo" (tracker 13.5; opened from the sidebar or the Projects page, 13.6): pick one of
+ * your repos, or paste a public link; DepGuard finds the lockfile, makes a project named after the
+ * repo (or uses the one already linked to it), starts the scan and opens it. Nothing is made for a
+ * repo that can't be scanned.
  */
-export function ScanRepoDialog({ projects, notice, onClose, onSignedOut }: ScanRepoDialogProps) {
+export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogProps) {
   const navigate = useNavigate()
+  // The user's projects, for the "project X" hints; scan() waits for the full list (projectsLoad).
+  const [projects, setProjects] = useState<Project[]>([])
+  const projectsLoad = useRef<Promise<Project[] | null> | null>(null)
   const [account, setAccount] = useState<Account>(null)
   const [repos, setRepos] = useState<RepoListItem[] | 'failed' | null>(null)
   const [filter, setFilter] = useState('')
@@ -95,6 +98,11 @@ export function ScanRepoDialog({ projects, notice, onClose, onSignedOut }: ScanR
 
   useEffect(() => {
     let current = true
+    const load = listProjects().then((result) => (result.ok ? result.value : null))
+    projectsLoad.current = load
+    void load.then((list) => {
+      if (current && list) setProjects(list)
+    })
     void (async () => {
       const providers = await getProviders()
       if (!current) return
@@ -165,7 +173,13 @@ export function ScanRepoDialog({ projects, notice, onClose, onSignedOut }: ScanR
     setBusy(key)
     setFormError(null)
     const madeKey = `${list.repo.toLowerCase()}|${path}`
-    let projectId = linkedProject(projects, list.repo, path)?.id ?? made.current.get(madeKey)
+    // Waits for the list, so a quick click never makes a second project for a linked repo.
+    const mine = await projectsLoad.current
+    if (!mine) {
+      setBusy(null)
+      return setFormError("Can't load your projects. Close this and try again.")
+    }
+    let projectId = linkedProject(mine, list.repo, path)?.id ?? made.current.get(madeKey)
     if (!projectId) {
       const created = await createProject({ name: projectNameFor(list.repo, path), description: '' })
       if (!created.ok) return fail(created, key)
