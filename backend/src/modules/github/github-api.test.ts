@@ -41,6 +41,7 @@ const standard = {
     { path: "apps/api/package-lock.json", type: "blob", size: 10 },
     { path: "package.json", type: "blob", size: 10 },
     { path: "docs/my-package-lock.json", type: "blob", size: 10 },
+    { path: "examples/package-lock.json", type: "tree" }, // a folder with a lockfile's name
   ]),
 };
 
