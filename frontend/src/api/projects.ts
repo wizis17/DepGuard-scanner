@@ -20,6 +20,15 @@ export interface ScanSummary {
   completedAt: string | null
   /** Advisories found by the scan run (D36); 0 until it finishes. */
   findingCount: number
+  /** Where a GitHub import came from (tracker 13.4); null for an upload. */
+  source: ScanSource | null
+}
+
+/** A GitHub import's repo ("owner/name"), branch and full commit SHA. */
+export interface ScanSource {
+  repo: string
+  ref: string
+  commit: string
 }
 
 export interface ProjectDetail extends Project {
@@ -193,6 +202,7 @@ export interface ScanDetail {
   projectName: string
   status: ScanStatus
   sourceFileName: string
+  source: ScanSource | null
   createdAt: string
   completedAt: string | null
   /** Safe to show; set only when the scan failed. */
@@ -238,7 +248,17 @@ export interface FindingDetail extends Finding {
   paths: PathStep[][]
   morePaths: boolean
   pathsRecorded: boolean
+  remediation: Remediation
 }
+
+/**
+ * The suggested fix (tracker 13.1, D46), worked out by the backend. A null command means a part of
+ * it failed npm's naming rules, so only the fixed version is shown.
+ */
+export type Remediation =
+  | { kind: 'upgrade'; packageName: string; fixedVersion: string; command: string | null }
+  | { kind: 'override'; packageName: string; fixedVersion: string; parent: string | null; override: string | null; command: string | null }
+  | { kind: 'none' }
 
 const scanUrl = (id: string) => `/api/scans/${encodeURIComponent(id)}`
 
@@ -253,6 +273,34 @@ export function rescan(scanId: string, fetchImpl: typeof fetch = fetch) {
 
 export function listFindings(scanId: string, fetchImpl: typeof fetch = fetch) {
   return request(fetchImpl, `${scanUrl(scanId)}/findings`, undefined, (body) => body.findings as Finding[])
+}
+
+export type ReportFormat = 'csv' | 'pdf'
+
+/** `attachment; filename="depguard-shop-api-2026-12-01.pdf"` → the file name; the backend only uses a-z, 0-9, dashes and dots. */
+const FILENAME = /filename="([^"]+)"/
+
+/**
+ * Tracker 13.2: the scan's report as a file. Read as bytes, not JSON, so it can't go through
+ * `request`; a failure is told apart the same way.
+ */
+export async function downloadReport(
+  scanId: string,
+  format: ReportFormat,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ApiResult<{ blob: Blob; filename: string }> | { ok: false; kind: 'too-many' }> {
+  try {
+    const response = await fetchImpl(`${scanUrl(scanId)}/report?format=${format}`, undefined)
+    if (!response.ok) {
+      const kind = ({ 401: 'signed-out', 404: 'not-found', 409: 'conflict', 429: 'too-many' } as const)[response.status as 401 | 404 | 409 | 429] ?? 'unavailable'
+      return { ok: false, kind }
+    }
+    const filename = FILENAME.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? `depguard-report.${format}`
+    // Inside the try: the connection can also drop while the file itself comes in.
+    return { ok: true, value: { blob: await response.blob(), filename } }
+  } catch {
+    return { ok: false, kind: 'unavailable' }
+  }
 }
 
 export function getFinding(findingId: string, fetchImpl: typeof fetch = fetch) {

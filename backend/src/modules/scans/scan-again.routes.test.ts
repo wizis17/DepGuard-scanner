@@ -40,6 +40,20 @@ describe("POST /api/scans/:scanId/rescan (tracker 12.4, D39)", () => {
     expect(res.body).toEqual({ error: "Sign in required" });
   });
 
+  it("keeps where a GitHub import came from (tracker 13.4, D49)", async () => {
+    const built = await aliceAndBob();
+    const project = await createProject(built.alice);
+    const source = { repo: "octo/shop", ref: "main", commit: "b".repeat(40) };
+    const aliceId = (await built.alice.get("/api/auth/me")).body.user.id as string;
+    const earlier = await built.projects.store.addScan(project.id, aliceId, { sourceFileName: "package-lock.json", dependencies: [], source });
+    built.projects.finishScan(earlier!.id, { status: "COMPLETED", findings: [], unchecked: [] });
+
+    const res = await built.alice.post(`/api/scans/${earlier!.id}/rescan`).expect(202);
+
+    expect(res.body.scan.source).toEqual(source);
+    expect((await built.alice.get(`/api/scans/${res.body.scan.id}`)).body.scan.source).toEqual(source);
+  });
+
   it("queues a new scan of the same project with the earlier scan's file name, and answers 202", async () => {
     const built = await aliceAndBob();
     const { project, scanId } = await uploadedScan(built, "COMPLETED");
@@ -53,6 +67,7 @@ describe("POST /api/scans/:scanId/rescan (tracker 12.4, D39)", () => {
       createdAt: expect.any(String),
       completedAt: null,
       findingCount: 0,
+      source: null,
     });
     expect(res.body.scan.id).not.toBe(scanId);
     const history = (await built.alice.get(`/api/projects/${project.id}`)).body.project.scans;

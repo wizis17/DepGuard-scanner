@@ -130,6 +130,7 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
       createdAt: expect.any(Date),
       completedAt: null,
       findingCount: 0,
+      source: null,
     });
     expect((await store.get(project.id, alice))?.scans).toEqual([scan]);
   });
@@ -157,6 +158,20 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     const row = await prisma.scan.findUniqueOrThrow({ where: { id: scan!.id } });
     expect(row.skippedEntries).toEqual(skipped);
     expect(row.manifestWarnings).toEqual(warnings);
+  });
+
+  it("saves where a GitHub import came from, and null for an upload (tracker 13.4, D49)", async () => {
+    const project = await store.create(alice, { name: "repo", description: null });
+    const source = { repo: "octo/shop", ref: "main", commit: "a".repeat(40) };
+
+    const imported = await store.addScan(project.id, alice, { sourceFileName: "packages/web/package-lock.json", dependencies: [], source });
+    const uploaded = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: [] });
+
+    expect(imported?.source).toEqual(source);
+    expect(uploaded?.source).toBeNull();
+    const scans = (await store.get(project.id, alice))!.scans;
+    expect(scans.find((s) => s.id === imported!.id)?.source).toEqual(source);
+    expect(scans.find((s) => s.id === uploaded!.id)?.source).toBeNull();
   });
 
   it("saves the lockfile's packages with the scan (tracker 7.1)", async () => {

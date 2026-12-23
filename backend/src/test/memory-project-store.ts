@@ -6,6 +6,7 @@ import type { SkippedEntry } from "../modules/parser/lockfile.js";
 import type { ManifestWarning } from "../modules/parser/manifest-check.js";
 import type { OwnershipStore } from "../modules/ownership/ownership-store.js";
 import type { ProjectDetail, ProjectStore, ProjectSummary, ScanSummary } from "../modules/projects/project-store.js";
+import { suggestFix } from "../modules/remediation/suggest-fix.js";
 import { pathsTo, type GraphPackage } from "../modules/scans/dependency-paths.js";
 import {
   compareDependencies,
@@ -98,10 +99,18 @@ export function createMemoryProjectStore() {
     async delete(id, userId) {
       return mine(id, userId) ? rows.delete(id) : false;
     },
-    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [], source }) {
       const row = mine(projectId, userId);
       if (!row) return null;
-      const scan: ScanSummary = { id: randomUUID(), status: "PENDING", sourceFileName, createdAt: new Date(), completedAt: null, findingCount: 0 };
+      const scan: ScanSummary = {
+        id: randomUUID(),
+        status: "PENDING",
+        sourceFileName,
+        createdAt: new Date(),
+        completedAt: null,
+        findingCount: 0,
+        source: source ? { ...source } : null,
+      };
       row.scans.unshift(scan);
       scanRows.set(scan.id, {
         projectId,
@@ -119,7 +128,7 @@ export function createMemoryProjectStore() {
         warnings: structuredClone(warnings),
         findings: [],
       });
-      return { ...scan };
+      return { ...scan, source: scan.source && { ...scan.source } };
     },
   };
 
@@ -172,6 +181,7 @@ export function createMemoryProjectStore() {
         projectName: rows.get(scan.projectId)!.project.name,
         status: summary.status,
         sourceFileName: summary.sourceFileName,
+        source: summary.source && { ...summary.source },
         createdAt: summary.createdAt,
         completedAt: summary.completedAt,
         errorMessage: null,
@@ -184,6 +194,20 @@ export function createMemoryProjectStore() {
         severityCounts,
         findingCount: scan.findings.length,
       };
+    },
+    async getReport(scanId, userId) {
+      const scan = await scans.getScan(scanId, userId);
+      const dependencies = await scans.listDependencies(scanId, userId);
+      if (!scan || !dependencies) return null;
+      const saved = scanRows.get(scanId)!.findings;
+      const findings = findingRows(scanId)
+        .map((row) => {
+          const shortest = pathsRecorded(scanId) ? pathsTo(row.path!, graphOf(scanId), 1).paths[0] : undefined;
+          return { ...row, aliases: saved.find((f) => f.id === row.id)!.aliases ?? [], remediation: suggestFix(row, shortest) };
+        })
+        .sort(compareFindings);
+      const unchecked = dependencies.flatMap((d) => (d.uncheckedReason === null ? [] : [{ name: d.name, version: d.version, reason: d.uncheckedReason }]));
+      return { scan, findings, unchecked };
     },
     async getFinding(findingId, userId) {
       for (const [scanId, scan] of scanRows) {
@@ -203,6 +227,7 @@ export function createMemoryProjectStore() {
           paths,
           morePaths: more,
           pathsRecorded: pathsRecorded(scanId),
+          remediation: suggestFix(row, paths[0]),
         };
       }
       return null;
@@ -218,6 +243,7 @@ export function createMemoryProjectStore() {
         dependencies: source.dependencies.map(({ name, version, isDirect, isDev, path, requiredBy }) => ({ name, version, isDirect, isDev, path, requiredBy })),
         skipped: source.skipped,
         warnings: source.warnings,
+        source: earlier.source ?? undefined,
       });
       return { ok: true, scan: scan! };
     },

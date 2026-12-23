@@ -1,6 +1,10 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { checkDatabase, prisma } from "./db/prisma.js";
+import { createGitHubClient, createGitHubConnect } from "./modules/auth/github-client.js";
+import { createGitHubApi } from "./modules/github/github-api.js";
+import { createPrismaConnectionStore } from "./modules/github/prisma-connection-store.js";
+import { createSecretBox, readTokenKey } from "./modules/github/secret-box.js";
 import { createPrismaUserStore } from "./modules/auth/prisma-user-store.js";
 import { createSessionTokens } from "./modules/auth/token.js";
 import { createAdvisoryCache } from "./modules/osv/advisory-cache.js";
@@ -31,6 +35,14 @@ const runner = createScanRunner({
 
 const startScan = runInBackground(runner, logError);
 
+// "Connect GitHub" (tracker 13.4, D49) needs the OAuth app and the token key; pasting a public repo link needs neither.
+const oauthApp =
+  env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET
+    ? { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, callbackUrl: env.GITHUB_CALLBACK_URL }
+    : undefined;
+const tokenKey = env.GITHUB_TOKEN_KEY ? readTokenKey(env.GITHUB_TOKEN_KEY) : null;
+const canConnect = oauthApp !== undefined && tokenKey !== null;
+
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   checkDb: checkDatabase,
@@ -40,6 +52,8 @@ const app = createApp({
     secureCookies: env.NODE_ENV === "production",
     loginLimit: 10,
     registerLimit: 10,
+    // Only when the OAuth app is set up (both variables; env.ts checks they come together).
+    github: oauthApp ? createGitHubClient(oauthApp) : undefined,
   },
   projects: {
     store: createPrismaProjectStore(prisma),
@@ -52,6 +66,11 @@ const app = createApp({
     ownership,
     history,
     startScan,
+  },
+  github: {
+    api: createGitHubApi(),
+    connections: canConnect ? createPrismaConnectionStore(prisma, createSecretBox(tokenKey!)) : undefined,
+    connect: canConnect ? createGitHubConnect(oauthApp!) : undefined,
   },
 });
 

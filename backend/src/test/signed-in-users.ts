@@ -2,8 +2,8 @@ import request from "supertest";
 import { buildTestApp } from "./build-app.js";
 
 /** One app, two signed-in users. */
-export async function aliceAndBob() {
-  const built = buildTestApp();
+export async function aliceAndBob(limits: Parameters<typeof buildTestApp>[1] = {}) {
+  const built = buildTestApp({}, limits);
   const alice = request.agent(built.app);
   const bob = request.agent(built.app);
   await alice.post("/api/auth/register").send({ name: "Alice", email: "alice@example.com", password: "alice-password" }).expect(201);

@@ -11,7 +11,8 @@ export interface DependencyRow {
   uncheckedReason: string | null;
 }
 
-import type { ScanSummary } from "../projects/project-store.js";
+import type { ScanSource, ScanSummary } from "../projects/project-store.js";
+import type { Remediation } from "../remediation/suggest-fix.js";
 import type { PathStep } from "./dependency-paths.js";
 
 /** The database's `Severity` enum, most severe first (guide §11). */
@@ -25,6 +26,8 @@ export interface ScanDetail {
   projectName: string;
   status: "PENDING" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
   sourceFileName: string;
+  /** The repo, branch and commit of a GitHub import; null for an upload (tracker 13.4). */
+  source: ScanSource | null;
   createdAt: Date;
   completedAt: Date | null;
   /** Safe to show; set only when the scan failed. */
@@ -82,6 +85,30 @@ export interface FindingDetail extends FindingRow {
   morePaths: boolean;
   /** false for scans from before 12.2, which recorded no paths. */
   pathsRecorded: boolean;
+  /** The suggested fix, from the shortest path (tracker 13.1, D46). */
+  remediation: Remediation;
+}
+
+/** A finding as the exported report shows it (tracker 13.2). */
+export interface ReportFinding extends FindingRow {
+  aliases: string[];
+  remediation: Remediation;
+}
+
+/** A package OSV gave no usable answer for (tracker 9.3), listed in a partial scan's report. */
+export interface UncheckedPackage {
+  name: string;
+  version: string;
+  reason: string;
+}
+
+/** Everything the CSV and PDF reports are made from (tracker 13.2). */
+export interface ScanReport {
+  scan: ScanDetail;
+  /** In display order (see compareFindings). */
+  findings: ReportFinding[];
+  /** In display order (see compareDependencies). */
+  unchecked: UncheckedPackage[];
 }
 
 /** What "Scan again" gives back (tracker 12.4, D39). */
@@ -100,6 +127,8 @@ export interface ScanStore {
   listFindings(scanId: string, userId: string, severities?: Severity[]): Promise<FindingRow[] | null>;
   /** One finding with its advisory details and paths; null if it isn't the user's. */
   getFinding(findingId: string, userId: string): Promise<FindingDetail | null>;
+  /** The scan's report data (tracker 13.2); null if it isn't the user's. */
+  getReport(scanId: string, userId: string): Promise<ScanReport | null>;
   /**
    * Queues a new scan (PENDING) of the same project with the scan's saved packages, skipped entries and
    * warnings (D39); nothing else is copied. null if the scan isn't the user's.

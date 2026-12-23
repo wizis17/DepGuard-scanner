@@ -37,15 +37,34 @@ enum ReportFormat {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  name         String
-  email        String    @unique
-  passwordHash String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  projects     Project[]
+  id               String            @id @default(uuid())
+  name             String
+  email            String            @unique
+  /// null for an account made with GitHub (tracker 13.3, D48).
+  passwordHash     String?
+  /// GitHub's numeric account id, as text; null for a password account.
+  githubId         String?           @unique
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  projects         Project[]
+  /// "Connect GitHub" for scanning repos (tracker 13.4, D49); never used to sign in.
+  githubConnection GitHubConnection?
 
   @@map("users")
+}
+
+// One per user: the token that lets DepGuard list their public repos (tracker 13.4, D49).
+model GitHubConnection {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  githubUserId    String
+  login           String
+  /// AES-256-GCM, sealed with GITHUB_TOKEN_KEY (secret-box.ts); never the plain token.
+  tokenCiphertext String
+  connectedAt     DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("github_connections")
 }
 
 model Project {
@@ -73,6 +92,10 @@ model Scan {
   completedAt      DateTime?
   skippedEntries   Json          @default("[]") // lockfile entries the parser couldn't check: [{ path, reason }] (tracker 9.3)
   manifestWarnings Json          @default("[]") // package.json vs lockfile warnings: [{ package, message }] (tracker 8.2, 9.3)
+  // Where a GitHub import came from (tracker 13.4, D49); all three null for an uploaded scan.
+  sourceRepo       String? // "owner/name"
+  sourceRef        String? // the branch
+  sourceCommit     String? // full 40-character commit SHA
   project          Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   dependencies     Dependency[]
   findings         ScanFinding[]

@@ -4,6 +4,7 @@ import { signUp, type AuthFailure } from '../api/auth'
 import { useAuth } from '../auth/auth-context'
 import { byField } from '../components/field-errors'
 import { FormAlert, SubmitButton, TextField } from '../components/form'
+import { GitHubButton } from '../components/GitHubButton'
 import { AuthCard, linkClass } from './AuthCard'
 
 const FIELDS = ['name', 'email', 'password'] as const
@@ -53,6 +54,7 @@ export function SignUpPage() {
         </>
       }
     >
+      <GitHubButton />
       <form noValidate onSubmit={submit} className="grid gap-4">
         {failure?.kind === 'rate-limited' && <FormAlert title={failure.message} />}
         {failure?.kind === 'unavailable' && (

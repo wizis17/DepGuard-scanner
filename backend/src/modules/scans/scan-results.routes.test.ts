@@ -56,6 +56,7 @@ describe("GET /api/scans/:scanId (tracker 12.1)", () => {
       packages: { total: 4, direct: 3, unchecked: 1, skipped: 0 },
       severityCounts: { CRITICAL: 0, HIGH: 1, MEDIUM: 1, LOW: 0, UNKNOWN: 1 },
       findingCount: 3,
+      source: null,
     });
   });
 

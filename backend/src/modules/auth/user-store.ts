@@ -6,13 +6,16 @@ export interface PublicUser {
 }
 
 export interface StoredUser extends PublicUser {
-  passwordHash: string;
+  /** null for an account made with GitHub, which has no password (tracker 13.3, D48). */
+  passwordHash: string | null;
 }
 
 export interface NewUser {
   name: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
+  /** GitHub's numeric account id, as text, for an account made with GitHub. */
+  githubId?: string | null;
 }
 
 export class EmailTakenError extends Error {
@@ -31,4 +34,6 @@ export interface UserStore {
   create(user: NewUser): Promise<PublicUser>;
   findByEmail(email: string): Promise<StoredUser | null>;
   findById(id: string): Promise<PublicUser | null>;
+  /** The account made with this GitHub id (tracker 13.3). */
+  findByGitHubId(githubId: string): Promise<PublicUser | null>;
 }

@@ -9,8 +9,9 @@ export function createPrismaUserStore(prisma: PrismaClient): UserStore {
       try {
         return await prisma.user.create({ data: user, select: publicFields });
       } catch (err) {
-        // P2002 = unique constraint failed (users.email). The database is the final check,
-        // so two sign-ups racing with the same email still get a clean 409.
+        // P2002 = unique constraint failed (users.email, or users.githubId for a GitHub sign-up
+        // racing with itself). The database is the final check, so two sign-ups racing with the
+        // same email still get a clean 409.
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
           throw new EmailTakenError();
         }
@@ -27,6 +28,10 @@ export function createPrismaUserStore(prisma: PrismaClient): UserStore {
 
     findById(id) {
       return prisma.user.findUnique({ where: { id }, select: publicFields });
+    },
+
+    findByGitHubId(githubId) {
+      return prisma.user.findUnique({ where: { githubId }, select: publicFields });
     },
   };
 }

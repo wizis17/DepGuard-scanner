@@ -100,6 +100,20 @@ describe("POST /api/auth/login", () => {
     expect(sessionCookie(res)).toMatch(/HttpOnly/i);
   });
 
+  it("gives the same 401 to the password form for an account made with GitHub, which has no password (tracker 13.3)", async () => {
+    const built = buildTestApp();
+    const users = built.options.auth.users;
+    await users.create({ name: "Octo Cat", email: "octo@example.com", passwordHash: null, githubId: "42" });
+
+    for (const password of ["anything", "dummy-password-for-timing"]) {
+      const res = await request(built.app).post("/api/auth/login").send({ email: "octo@example.com", password });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ error: "Incorrect email or password" });
+      expect(sessionCookie(res)).toBeUndefined();
+    }
+    expect(await users.findByGitHubId("42")).toMatchObject({ email: "octo@example.com" });
+  });
+
   it("gives the same 401 for a wrong password and for an unknown email", async () => {
     const { app } = await registered();
     const wrongPassword = await request(app).post("/api/auth/login").send({ email: alice.email, password: "wrong-password" });

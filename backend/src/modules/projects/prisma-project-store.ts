@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
-import type { ProjectStore, ProjectSummary, ScanSummary } from "./project-store.js";
+import type { ProjectStore, ProjectSummary, ScanSource, ScanSummary } from "./project-store.js";
 
 const summaryFields = {
   id: true,
@@ -16,12 +16,35 @@ const scanFields = {
   sourceFileName: true,
   createdAt: true,
   completedAt: true,
+  sourceRepo: true,
+  sourceRef: true,
+  sourceCommit: true,
   _count: { select: { findings: true } },
 } as const;
 
-const toScan = ({ _count, ...scan }: { _count: { findings: number } } & Omit<ScanSummary, "findingCount">): ScanSummary => ({
+type SourceColumns = { sourceRepo: string | null; sourceRef: string | null; sourceCommit: string | null };
+
+/** The three source columns as one value: all set for a GitHub import, else null (tracker 13.4). */
+export const toSource = ({ sourceRepo, sourceRef, sourceCommit }: SourceColumns): ScanSource | null =>
+  sourceRepo !== null && sourceRef !== null && sourceCommit !== null ? { repo: sourceRepo, ref: sourceRef, commit: sourceCommit } : null;
+
+/** A ScanSource as its three columns (all null for an upload). */
+export const sourceColumns = (source: ScanSource | null | undefined): SourceColumns => ({
+  sourceRepo: source?.repo ?? null,
+  sourceRef: source?.ref ?? null,
+  sourceCommit: source?.commit ?? null,
+});
+
+const toScan = ({
+  _count,
+  sourceRepo,
+  sourceRef,
+  sourceCommit,
+  ...scan
+}: { _count: { findings: number } } & SourceColumns & Omit<ScanSummary, "findingCount" | "source">): ScanSummary => ({
   ...scan,
   findingCount: _count.findings,
+  source: toSource({ sourceRepo, sourceRef, sourceCommit }),
 });
 
 type SummaryRow = Omit<ProjectSummary, "lastScanAt"> & { scans: { createdAt: Date }[] };
@@ -73,7 +96,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
       return count > 0;
     },
 
-    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [] }) {
+    async addScan(projectId, userId, { sourceFileName, dependencies, skipped = [], warnings = [], source }) {
       // One transaction, so the project can't be deleted between the check and the insert,
       // and a scan is never saved with only some of its packages.
       return prisma.$transaction(async (tx) => {
@@ -83,6 +106,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
           data: {
             projectId,
             sourceFileName,
+            ...sourceColumns(source),
             skippedEntries: skipped as unknown as Prisma.InputJsonValue,
             manifestWarnings: warnings as unknown as Prisma.InputJsonValue,
           },

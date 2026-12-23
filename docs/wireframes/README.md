@@ -19,7 +19,7 @@ Tracker step **4.1**, created 2026-12-01. Nine screens in the order a developer 
 | 6 | [Results dashboard](#6-results-dashboard) | `/scans/:scanId` | `GET /api/scans/:id`, `/findings`, `/dependencies` | Week 12 (12.1) |
 | 7 | [Finding detail](#7-finding-detail) | `/scans/:scanId?finding=…` | `GET /api/findings/:findingId` | Weeks 12–13 (12.2, 13.1) |
 | 8 | [Scan history](#8-scan-history) | `/projects/:projectId/history` | `GET /api/projects/:id`, `GET /api/scans/:id/compare?with=` | Week 11 (11.2) |
-| 9 | [Export report](#9-export-report) | `/scans/:scanId/export` | `GET /api/scans/:id/report?format=pdf\|csv` | Week 13 (13.2) |
+| 9 | [Export report](#9-export-report) | `/scans/:scanId/export` (not built: two download buttons on screen 6, D47) | `GET /api/scans/:id/report?format=pdf\|csv` | Built 2026-12-19 (13.2) |
 
 ## Design rules
 
@@ -45,15 +45,16 @@ Tracker step **4.1**, created 2026-12-01. Nine screens in the order a developer 
 
 | Screen | Wireframe shows | Built | Reason |
 | --- | --- | --- | --- |
-| 2 Sign in | "Continue with GitHub" button and "or" divider | Removed | Guide D15 |
+| 2 Sign in | "Continue with GitHub" button and "or" divider | Removed at first (D15); built in 13.3 (D48), shown only when the server has a GitHub OAuth app; also on sign-up | Guide D15, D48 |
 | 2 Sign in, 401 | Password field marked red | No field marked; only the message box | The message must not suggest which field is wrong (guide D16) |
 | 2 Sign up | "At least 12 characters." | "At least 8 characters." | Matches the API rule (8–128, guide §15). The error replaces the hint, so the rule is not shown twice |
 | 3 Header | Initials only | Initials and a "Sign out" button | Sign-out needed a place before the account menu exists |
 | 5 and 6 | Progress at `/scans/:scanId/progress` with live steps; results at `/scans/:scanId` | One route, `/scans/:scanId`: status while queued or running, results once finished | Guide D38 |
-| 6 Results | "Comes from" with the dependency chain; "Export report" button | The chain since 12.2 ("Direct", or e.g. "debug › ms"; "Transitive" for scans from before 12.2); no export button until 13.2 | Guide D40, D41; tracker 13.2 |
+| 6 Results | "Comes from" with the dependency chain; "Export report" button | The chain since 12.2 ("Direct", or e.g. "debug › ms"; "Transitive" for scans from before 12.2); an "Export report" menu (PDF or CSV) since 13.2 | Guide D40, D41, D47 |
 | 6 Results, phone | A separate list | The same table, its rows stacked as cards below 768 px, so each finding is in the page once | Screen readers and tests read one list |
-| 1 Landing | Sample with made-up dates and counts (142 packages, 11 findings); "CSV and PDF export" under What you get | A real scan of `test-fixtures/npm-sample` (54 packages, 23 findings); export left out until 13.2 is built, "Fixed-version guidance" mentions the dependency paths | Guide D43 |
-| 7 Finding detail | `?finding=qs-GHSA-…` (name and advisory); "Suggested fix" box | `?finding=<finding id>` (unique even for two copies of a package); the suggested fix comes with 13.1; the advisory's own links are listed under "More about this advisory" | Guide D42 |
+| 1 Landing | Sample with made-up dates and counts (142 packages, 11 findings); "CSV and PDF export" under What you get | A real scan of `test-fixtures/npm-sample` (54 packages, 23 findings); "CSV and PDF export" listed since 13.2 was built, "Fixed-version guidance" mentions the dependency paths | Guide D43 |
+| 9 Export | A separate export page with PDF/CSV choice, "Include" options and a preview | One "Export report" menu on the results page (PDF or CSV), fixed contents (summary, findings with fixes; no package list) | Guide D47: the guide fixes the contents, so options and a preview would double the work |
+| 7 Finding detail | `?finding=qs-GHSA-…` (name and advisory); "Suggested fix" box | `?finding=<finding id>` (unique even for two copies of a package); the suggested fix is built (13.1, D46): an upgrade command, or an `overrides` entry naming the parent for a transitive package, as text only; the advisory's own links are listed under "More about this advisory" | Guide D42 |
 
 ## Open decisions found while designing
 
@@ -61,7 +62,8 @@ These also appear in guide Appendix A, under open decisions.
 
 | Decision | Options | Decide by |
 | --- | --- | --- |
-| "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). The built pages have no GitHub button or "or" divider | — |
+| "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). **Reopened and built 2026-12-19** (guide D48, tracker 13.3): the button and divider are on sign-in and sign-up when GitHub is set up | — |
+| Scan a GitHub repository | **Added and built 2026-12-21** (guide D49, tracker 13.4), not in the wireframes: screen 4 gets "Upload files" and "From GitHub" tabs; "From GitHub" has a repo link and branch, "Find lockfiles", a lockfile choice and "Scan", plus "Your repos" once GitHub is connected | — |
 | Live scan steps on screen 5 | **Decided 2026-12-15: status only** (guide D38) | — |
 | "Scan again" | **Decided 2026-12-15: re-check an earlier scan's saved packages** against today's OSV data (guide D39, tracker 12.4). Built 2026-12-18: a dark "Scan again" button on the results page and on a failed scan | — |
 | Dependency path ("Comes from") | **Decided 2026-12-15: the parser records who requires each package** (guide D40), at the start of 12.2 | — |

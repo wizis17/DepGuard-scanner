@@ -18,6 +18,12 @@ describe('the stored sample report (tracker 12.3)', () => {
     expect(JSON.stringify(sampleReport)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)
   })
 
+  it('has a suggested fix for every finding, made by the same rules as the API (tracker 13.1)', () => {
+    for (const d of Object.values(details)) expect(d.remediation).toBeDefined()
+    const minimist = Object.values(details).find((d) => d.packageName === 'minimist')
+    expect(minimist?.remediation).toMatchObject({ kind: 'override', parent: 'mkdirp' })
+  })
+
   it('only links to the web', () => {
     for (const d of Object.values(details)) {
       expect(d.advisoryUrl).toMatch(/^https:\/\/osv\.dev\//)

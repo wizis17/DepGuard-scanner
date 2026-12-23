@@ -101,7 +101,7 @@ describe.skipIf(!url)("Prisma scan store (real database)", () => {
 
       expect(result).toEqual({
         ok: true,
-        scan: { id: expect.any(String), status: "PENDING", sourceFileName: "package-lock.json", createdAt: expect.any(Date), completedAt: null, findingCount: 0 },
+        scan: { id: expect.any(String), status: "PENDING", sourceFileName: "package-lock.json", createdAt: expect.any(Date), completedAt: null, findingCount: 0, source: null },
       });
       const made = await prisma.scan.findUnique({ where: { id: (result as { scan: { id: string } }).scan.id }, include: { dependencies: true } });
       expect(made).toMatchObject({

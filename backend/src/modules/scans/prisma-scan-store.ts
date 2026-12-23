@@ -1,8 +1,10 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { z } from "zod";
 import { advisorySeverity } from "../matcher/severity.js";
+import { sourceColumns, toSource } from "../projects/prisma-project-store.js";
 import { OsvRecordSchema } from "../osv/osv-client.js";
-import { pathsTo, type GraphPackage } from "./dependency-paths.js";
+import { suggestFix } from "../remediation/suggest-fix.js";
+import { pathsTo, type GraphPackage, type PathStep } from "./dependency-paths.js";
 import { compareDependencies, compareFindings, noFindings, osvUrl, webLinksOnly, type FindingRow, type ScanStore } from "./scan-store.js";
 
 const ReferencesSchema = z.array(z.looseObject({ type: z.string(), url: z.string() }));
@@ -16,12 +18,15 @@ function graphOf(rows: GraphRow[]) {
   return { graph, recorded: rows.some((d) => d.requiredBy.length > 0) };
 }
 
-/** "Comes from": the package names on the shortest path, ending with the package; null if none (e.g. not recorded). */
-function viaOf(path: string | null, { graph }: ReturnType<typeof graphOf>): string[] | null {
-  if (!path) return null;
-  const shortest = pathsTo(path, graph, 1).paths[0];
-  return shortest ? shortest.flatMap((step) => (step.kind === "package" ? [step.name] : [])) : null;
+/** The shortest way the package at `path` gets in; undefined if none (e.g. not recorded). */
+function shortestOf(path: string | null, { graph }: ReturnType<typeof graphOf>): PathStep[] | undefined {
+  return path ? pathsTo(path, graph, 1).paths[0] : undefined;
 }
+
+/** "Comes from": the package names on a path, ending with the package; null without a path. */
+const namesOf = (path: PathStep[] | undefined): string[] | null => (path ? path.flatMap((step) => (step.kind === "package" ? [step.name] : [])) : null);
+
+const viaOf = (path: string | null, graph: ReturnType<typeof graphOf>) => namesOf(shortestOf(path, graph));
 
 const graphFields = { select: { lockfilePath: true, packageName: true, version: true, requiredBy: true } } as const;
 const findingFields = {
@@ -58,7 +63,7 @@ const toRow = ({ id, affectedRange, fixedVersion, dependency, vulnerability }: F
 
 /** Every query has the owner in its WHERE clause (scan → project → user). */
 export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
-  return {
+  const store: ScanStore = {
     async listDependencies(scanId, userId) {
       const scan = await prisma.scan.findFirst({
         where: { id: scanId, project: { userId } },
@@ -91,6 +96,9 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
           project: { select: { name: true } },
           status: true,
           sourceFileName: true,
+          sourceRepo: true,
+          sourceRef: true,
+          sourceCommit: true,
           createdAt: true,
           completedAt: true,
           errorMessage: true,
@@ -113,6 +121,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         projectName: scan.project.name,
         status: scan.status,
         sourceFileName: scan.sourceFileName,
+        source: toSource(scan),
         createdAt: scan.createdAt,
         completedAt: scan.completedAt,
         errorMessage: scan.errorMessage,
@@ -136,6 +145,9 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
             projectId: true,
             status: true,
             sourceFileName: true,
+            sourceRepo: true,
+            sourceRef: true,
+            sourceCommit: true,
             skippedEntries: true,
             manifestWarnings: true,
             dependencies: { select: { packageName: true, ecosystem: true, version: true, isDirect: true, isDev: true, lockfilePath: true, requiredBy: true } },
@@ -147,6 +159,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
           data: {
             projectId: source.projectId,
             sourceFileName: source.sourceFileName,
+            ...sourceColumns(toSource(source)),
             skippedEntries: source.skippedEntries as Prisma.InputJsonValue,
             manifestWarnings: source.manifestWarnings as Prisma.InputJsonValue,
           },
@@ -154,7 +167,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         });
         // Not copied: uncheckedReason, findings. The scan run decides both again, from today's OSV data.
         await tx.dependency.createMany({ data: source.dependencies.map((d) => ({ ...d, scanId: scan.id })) });
-        return { ok: true, scan: { ...scan, findingCount: 0 } } as const;
+        return { ok: true, scan: { ...scan, findingCount: 0, source: toSource(source) } } as const;
       });
     },
 
@@ -187,8 +200,9 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
       const record = OsvRecordSchema.safeParse(finding.vulnerability.record);
       const severity = record.success ? advisorySeverity(record.data) : null;
       const references = ReferencesSchema.safeParse(finding.vulnerability.references);
+      const row = toRow(finding, viaOf(finding.dependency.lockfilePath, graph));
       return {
-        ...toRow(finding, viaOf(finding.dependency.lockfilePath, graph)),
+        ...row,
         scanId: finding.scanId,
         aliases: finding.vulnerability.aliases,
         severitySource: severity?.source ?? "none",
@@ -199,7 +213,35 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         paths,
         morePaths: more,
         pathsRecorded: graph.recorded,
+        remediation: suggestFix(row, paths[0]),
       };
     },
+
+    // Tracker 13.2: one scan's report data, made from the same rows as the results table and the panel.
+    async getReport(scanId, userId) {
+      const [scan, dependencies, found] = await Promise.all([
+        store.getScan(scanId, userId),
+        store.listDependencies(scanId, userId),
+        prisma.scan.findFirst({
+          where: { id: scanId, project: { userId } },
+          select: {
+            findings: { select: { ...findingFields, vulnerability: { select: { ...findingFields.vulnerability.select, aliases: true } } } },
+            dependencies: graphFields,
+          },
+        }),
+      ]);
+      if (!scan || !dependencies || !found) return null;
+      const graph = graphOf(found.dependencies);
+      const findings = found.findings
+        .map((f) => {
+          const shortest = shortestOf(f.dependency.lockfilePath, graph);
+          const row = toRow(f, namesOf(shortest));
+          return { ...row, aliases: f.vulnerability.aliases, remediation: suggestFix(row, shortest) };
+        })
+        .sort(compareFindings);
+      const unchecked = dependencies.flatMap((d) => (d.uncheckedReason === null ? [] : [{ name: d.name, version: d.version, reason: d.uncheckedReason }]));
+      return { scan, findings, unchecked };
+    },
   };
+  return store;
 }
