@@ -14,6 +14,7 @@ import { card, cardHead, dangerButton, iconTile, pageSummary, pageTitle, seconda
 import { FormAlert } from '../components/form'
 import { ProjectForm } from '../components/ProjectForm'
 import { GitHubImport } from '../components/GitHubImport'
+import { connectNotice } from '../components/github-notice'
 import { ScanSourceLine } from '../components/ScanSourceLine'
 import { ScanUpload } from '../components/ScanUpload'
 import { findingSummary, formatDateTime, scanStatusLabel } from '../format'
@@ -30,12 +31,6 @@ type Mode = 'view' | 'edit' | 'confirm-delete'
 
 type Source = 'upload' | 'github'
 
-/** What ?github= says after coming back from GitHub's "Connect" page (tracker 13.4). */
-const CONNECT_NOTICE: Record<string, string> = {
-  connected: 'GitHub connected.',
-  cancelled: 'Connecting GitHub was cancelled.',
-}
-const CONNECT_FAILED = "Connecting GitHub didn't work. Try again."
 
 /** How often the page asks for news while a scan is queued or running (guide D6: 202 + polling). */
 const SCAN_REFRESH_MS = 2000
@@ -54,7 +49,7 @@ export function ProjectPage() {
   // Tracker 13.4: upload files, or read them from a GitHub repo. Coming back from GitHub opens GitHub.
   const [searchParams, setSearchParams] = useSearchParams()
   const githubParam = searchParams.get('github')
-  const [notice] = useState(() => (githubParam === null ? null : (CONNECT_NOTICE[githubParam] ?? CONNECT_FAILED)))
+  const [notice] = useState(() => connectNotice(githubParam))
   const [source, setSource] = useState<Source>(githubParam === null ? 'upload' : 'github')
   const [providers, setProviders] = useState<Providers>({ github: false, githubConnect: false })
   const tabs = useRef<Record<Source, HTMLButtonElement | null>>({ upload: null, github: null })

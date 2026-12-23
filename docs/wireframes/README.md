@@ -64,6 +64,7 @@ These also appear in guide Appendix A, under open decisions.
 | --- | --- | --- |
 | "Continue with GitHub" sign-in | **Decided 2026-12-07: dropped for the MVP** (guide D15). **Reopened and built 2026-12-19** (guide D48, tracker 13.3): the button and divider are on sign-in and sign-up when GitHub is set up | — |
 | Scan a GitHub repository | **Added and built 2026-12-21** (guide D49, tracker 13.4), not in the wireframes: screen 4 gets "Upload files" and "From GitHub" tabs; "From GitHub" has a repo link and branch, "Find lockfiles", a lockfile choice and "Scan", plus "Your repos" once GitHub is connected | — |
+| Scan a repo from the Projects page | **Added and built 2026-12-22** (guide D50, tracker 13.5), not in the wireframes: screen 3 gets "Scan a repo" next to "+ New project" (a dialog with "Your repos" or "Connect GitHub", and a pasted link), and a card linked to a repo shows `owner/repo · branch` and "Scan now". Mockup reviewed as a claude.ai artifact ("DepGuard Scan a Repo"). 13.6: the sidebar gets "Scan a repo" under *Workspace*, and the user card a GitHub line (`@login` or "Connect GitHub") | — |
 | Live scan steps on screen 5 | **Decided 2026-12-15: status only** (guide D38) | — |
 | "Scan again" | **Decided 2026-12-15: re-check an earlier scan's saved packages** against today's OSV data (guide D39, tracker 12.4). Built 2026-12-18: a dark "Scan again" button on the results page and on a failed scan | — |
 | Dependency path ("Comes from") | **Decided 2026-12-15: the parser records who requires each package** (guide D40), at the start of 12.2 | — |

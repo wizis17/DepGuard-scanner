@@ -10,6 +10,15 @@ export interface Project {
   updatedAt: string
   /** When the newest scan started; null if never scanned. */
   lastScanAt: string | null
+  /** The repo the newest scan was read from (tracker 13.5); null for an upload or no scan. */
+  linkedRepo: LinkedRepo | null
+}
+
+/** Where "Scan now" reads the lockfile again: "owner/name", the branch and the lockfile's path. */
+export interface LinkedRepo {
+  repo: string
+  ref: string
+  path: string
 }
 
 export interface ScanSummary {

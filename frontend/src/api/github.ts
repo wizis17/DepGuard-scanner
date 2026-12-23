@@ -66,6 +66,11 @@ export function findLockfiles(projectId: string, body: { repo: string; branch?: 
   return call(fetchImpl, `${projectGitHub(projectId)}/lockfiles`, postJson(body), (answer) => answer as unknown as LockfileList)
 }
 
+/** "Scan a repo" on the Projects page (tracker 13.5): the same search, before any project exists. */
+export function findRepoLockfiles(body: { repo: string; branch?: string }, fetchImpl: typeof fetch = fetch) {
+  return call(fetchImpl, '/api/github/lockfiles', postJson(body), (answer) => answer as unknown as LockfileList)
+}
+
 export function startGitHubScan(
   projectId: string,
   body: { repo: string; branch: string; commit: string; path: string },
@@ -77,7 +82,7 @@ export function startGitHubScan(
   }))
 }
 
-/** Where "Connect GitHub" sends the browser; it comes back to this project. */
-export function connectUrl(projectId: string) {
-  return `/api/github/connect?projectId=${encodeURIComponent(projectId)}`
+/** Where "Connect GitHub" sends the browser; it comes back to this project, or to /projects without one. */
+export function connectUrl(projectId?: string) {
+  return projectId === undefined ? '/api/github/connect' : `/api/github/connect?projectId=${encodeURIComponent(projectId)}`
 }

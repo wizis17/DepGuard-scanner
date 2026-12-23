@@ -263,3 +263,55 @@ describe("GitHub import: who may use it (tracker 13.4, D49)", () => {
     await alice.post(lockfilesUrl(project.id)).send({ repo: "octo/shop" }).expect(200);
   });
 });
+
+describe("POST /api/github/lockfiles: Scan a repo from the Projects page (tracker 13.5)", () => {
+  const url = "/api/github/lockfiles";
+
+  it("finds a repo's lockfiles without a project, so nothing is made for a repo that can't be scanned", async () => {
+    const { alice, stub, connections, aliceId } = await setUp();
+
+    const res = await alice.post(url).send({ repo: "https://github.com/octo/shop" }).expect(200);
+    expect(res.body).toEqual(LIST);
+    expect(stub.api.findLockfiles).toHaveBeenLastCalledWith({ owner: "octo", name: "shop" }, null, null);
+
+    await connections.save(aliceId, { githubUserId: "42", login: "alice", token: "gho_alice" });
+    await alice.post(url).send({ repo: "octo/shop", branch: "dev" }).expect(200);
+    expect(stub.api.findLockfiles).toHaveBeenLastCalledWith({ owner: "octo", name: "shop" }, "dev", "gho_alice");
+  });
+
+  it("gives the same answers as the project route for a bad link, no lockfile and GitHub's problems", async () => {
+    const { alice, stub } = await setUp();
+    const bad = await alice.post(url).send({ repo: "https://evil.com/github.com/a/b" }).expect(400);
+    expect(bad.body.details).toEqual([{ field: "repo", message: "Paste a GitHub repository link, like https://github.com/owner/repo." }]);
+    expect(stub.callCount()).toBe(0);
+
+    const empty = await setUp(stubApi({ list: { ...LIST, lockfiles: [] } }));
+    const none = await empty.alice.post(url).send({ repo: "octo/shop" }).expect(400);
+    expect(none.body.details[0].field).toBe("repo");
+
+    const down = await setUp(stubApi({ problem: { kind: "unavailable" } }));
+    expect((await down.alice.post(url).send({ repo: "octo/shop" }).expect(502)).body).toEqual({ error: "GitHub didn't answer. Try again." });
+  });
+
+  it("answers 401 without a session, before calling GitHub", async () => {
+    const stub = stubApi();
+    const { app } = buildTestApp({}, { githubApi: stub.api });
+    await request(app).post(url).send({ repo: "octo/shop" }).expect(401);
+    expect(stub.callCount()).toBe(0);
+  });
+
+  it("shares the hourly count with the project routes", async () => {
+    const { alice, project } = await setUp(stubApi(), { anonymousImportLimit: 2 });
+
+    await alice.post(url).send({ repo: "octo/shop" }).expect(200);
+    await alice.post(lockfilesUrl(project.id)).send({ repo: "octo/shop" }).expect(200);
+    await alice.post(url).send({ repo: "octo/shop" }).expect(429);
+    await alice.post(url).send({ repo: "not a link" }).expect(400); // refused before GitHub: not counted, still answered
+  });
+
+  it("works when connecting GitHub isn't set up", async () => {
+    const stub = stubApi();
+    const built = await aliceAndBob({ githubApi: stub.api, importLimit: 100, anonymousImportLimit: 100 });
+    await built.alice.post(url).send({ repo: "octo/shop" }).expect(200);
+  });
+});

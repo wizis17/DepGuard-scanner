@@ -16,6 +16,7 @@ import type { ScanSummary, ScanWarning } from '../api/projects'
 import { formatDateTime } from '../format'
 import { primaryButton, secondaryButton } from './button-styles'
 import { FormAlert, TextField } from './form'
+import { useScanRepo } from './scan-repo-context'
 
 const EXPIRED = 'Your GitHub connection has expired. Connect again.'
 const TRUNCATED = 'This repository is too big to search, so only the root lockfile is offered.'
@@ -51,6 +52,8 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
   const [warnings, setWarnings] = useState<ScanWarning[]>([])
   const reposTitle = useId()
   const lockfilesTitle = useId()
+  // The sidebar shows the GitHub connection too (tracker 13.6).
+  const { githubChanged } = useScanRepo()
 
   const loadRepos = async () => {
     const result = await listRepos()
@@ -82,6 +85,7 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
       if (result.text === EXPIRED) {
         setConnection({ connected: false })
         setRepos(null)
+        githubChanged()
       }
       return setFormError(result.text)
     }
@@ -132,6 +136,7 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
     if (!result.ok) return fail(result, false)
     setConnection({ connected: false })
     setRepos(null)
+    githubChanged()
   }
 
   const shown = (repos ?? []).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()))

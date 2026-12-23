@@ -10,6 +10,18 @@ export interface ProjectSummary {
   updatedAt: Date;
   /** When the newest scan was started; null if the project was never scanned. */
   lastScanAt: Date | null;
+  /** The repo the newest scan came from (tracker 13.5); null when it was uploaded, or there is none. */
+  linkedRepo: LinkedRepo | null;
+}
+
+/** Where a project's newest scan was read from, so "Scan now" can read the same lockfile again. */
+export interface LinkedRepo {
+  /** "owner/name". */
+  repo: string;
+  /** The branch. */
+  ref: string;
+  /** The lockfile's path in the repo. */
+  path: string;
 }
 
 /** Where a GitHub import came from (tracker 13.4, D49). */

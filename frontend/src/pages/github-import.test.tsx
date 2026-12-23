@@ -99,7 +99,7 @@ describe('scan a GitHub repository on the project page (tracker 13.4, D49)', () 
 
     await user.click(githubTab())
 
-    const link = await screen.findByRole('link', { name: 'Connect GitHub' })
+    const link = await within(screen.getByRole('main')).findByRole('link', { name: 'Connect GitHub' })
     expect(link).toHaveAttribute('href', `/api/github/connect?projectId=${projectId}`)
   })
 
@@ -109,7 +109,7 @@ describe('scan a GitHub repository on the project page (tracker 13.4, D49)', () 
     await user.click(githubTab())
     await screen.findByLabelText('Repository link')
 
-    expect(screen.queryByRole('link', { name: 'Connect GitHub' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Connect GitHub' })).not.toBeInTheDocument()
   })
 
   it("lists a connected account's repos; a filter narrows them and a click fills the link", async () => {
@@ -134,8 +134,10 @@ describe('scan a GitHub repository on the project page (tracker 13.4, D49)', () 
     await user.click(githubTab())
     await user.click(await screen.findByRole('button', { name: 'Disconnect' }))
 
-    expect(await screen.findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+    expect(await within(screen.getByRole('main')).findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Your repos' })).not.toBeInTheDocument()
+    // The sidebar's GitHub line follows (tracker 13.6).
+    expect(await within(document.getElementById('sidebar')!).findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
   })
 
   it('says GitHub is connected after coming back from GitHub and opens the GitHub tab', async () => {
