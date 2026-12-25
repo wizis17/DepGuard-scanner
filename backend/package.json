@@ -19,7 +19,8 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
     "db:test:prepare": "node scripts/prepare-test-db.mjs",
-    "eval:save-osv": "node scripts/save-evaluation-osv.mjs"
+    "eval:save-osv": "node scripts/save-evaluation-osv.mjs",
+    "eval:measure": "tsx scripts/measure-evaluation.ts"
   },
   "author": "",
   "license": "UNLICENSED",

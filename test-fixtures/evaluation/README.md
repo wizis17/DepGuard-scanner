@@ -24,6 +24,10 @@ Each `expected.json` was written on 2026-12-23 from GitHub's advisory database, 
 - `notAffected` lists advisories that must not be reported. GitHub also has a withdrawn one for `lodash` 4.17.21 (GHSA-8p5q-j9m2-g8wr); OSV gave no record for it, so it isn't listed.
 - OSV gets its npm advisories from GitHub, so agreement shows that DepGuard reads and matches published data correctly, not that the data is complete.
 
+## Measuring
+
+`npm run eval:measure` in `backend/` (tracker 14.2) runs the set against live OSV and the local test database, times scans of three sizes and saves a dated page in [`docs/evaluation`](../../docs/evaluation/). It needs `depguard-db` running and takes about a minute and a half. It never changes an expected answer.
+
 ## Hand check
 
 To be filled in by the student before the results are used in the thesis: open each link and compare the version range, severity and fixed version.
