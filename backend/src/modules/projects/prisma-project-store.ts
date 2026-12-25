@@ -1,6 +1,12 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import type { ProjectStore, ProjectSummary, ScanSource, ScanSummary } from "./project-store.js";
 
+/**
+ * For the transactions that save a scan with all its packages. Prisma gives up after 5 s by
+ * default, which 10,000 packages reached on a busy machine; the upload then failed.
+ */
+export const SAVE_SCAN_TRANSACTION = { timeout: 30_000 };
+
 const summaryFields = {
   id: true,
   name: true,
@@ -127,7 +133,7 @@ export function createPrismaProjectStore(prisma: PrismaClient): ProjectStore {
           })),
         });
         return toScan(scan);
-      });
+      }, SAVE_SCAN_TRANSACTION);
     },
   };
 }

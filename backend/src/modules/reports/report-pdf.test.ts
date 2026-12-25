@@ -24,11 +24,13 @@ describe("PDF report font (tracker 13.2, D47)", () => {
     const findings = Array.from({ length: 500 }, (_, i) => reportFinding({ id: `f${i}`, packageName: `package-${i}` }));
     const content = reportContent(reportOf(findings));
 
-    const started = performance.now();
+    // This thread's own processor time, so other tests running at the same moment hardly count.
+    const started = process.threadCpuUsage();
     await renderPdf(content);
+    const { user, system } = process.threadCpuUsage(started);
 
     // About 0.2 s here; with the layout cache skipped it was about 2.5 s.
-    expect(performance.now() - started).toBeLessThan(1500);
+    expect((user + system) / 1000).toBeLessThan(1500);
   });
 });
 

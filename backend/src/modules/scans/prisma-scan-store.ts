@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 import { z } from "zod";
 import { advisorySeverity } from "../matcher/severity.js";
-import { sourceColumns, toSource } from "../projects/prisma-project-store.js";
+import { SAVE_SCAN_TRANSACTION, sourceColumns, toSource } from "../projects/prisma-project-store.js";
 import { OsvRecordSchema } from "../osv/osv-client.js";
 import { suggestFix } from "../remediation/suggest-fix.js";
 import { pathsTo, type GraphPackage, type PathStep } from "./dependency-paths.js";
@@ -168,7 +168,7 @@ export function createPrismaScanStore(prisma: PrismaClient): ScanStore {
         // Not copied: uncheckedReason, findings. The scan run decides both again, from today's OSV data.
         await tx.dependency.createMany({ data: source.dependencies.map((d) => ({ ...d, scanId: scan.id })) });
         return { ok: true, scan: { ...scan, findingCount: 0, source: toSource(source) } } as const;
-      });
+      }, SAVE_SCAN_TRANSACTION);
     },
 
     async listFindings(scanId, userId, severities) {
