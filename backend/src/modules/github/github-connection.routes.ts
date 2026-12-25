@@ -24,8 +24,8 @@ function sameState(a: string, b: string) {
 
 /**
  * "Connect GitHub" (tracker 13.4, D49): `api` at /api/github (status, start, disconnect, repo list)
- * and `callback` at /api/auth/github/callback/connect (below the registered OAuth callback, so
- * GitHub accepts it). Without connections and connect, every route answers 404.
+ * and `callback` at /api/auth/github/callback/connect (registered on GitHub as the OAuth app's
+ * second callback URL). Without connections and connect, every route answers 404.
  */
 export function createGitHubConnectionRouters(
   { github, ownership, secureCookies }: { github: GitHubOptions; ownership: OwnershipStore; secureCookies: boolean },

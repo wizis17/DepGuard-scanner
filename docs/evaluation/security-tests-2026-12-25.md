@@ -43,5 +43,5 @@ Older tests already cover sign-in, sessions, sign-in limits, file size and type,
 ## Limits
 
 - Written by the same person and tool that wrote the code; nobody else has reviewed it, and it isn't a penetration test.
-- GitHub is a stand-in in these tests. "Connect GitHub" was never tried with the real GitHub.
+- GitHub is a stand-in in these tests. The flow was also tried once by hand with the real GitHub on 25 Dec: connecting, the repo list and disconnecting work, after the return address was registered on GitHub.
 - Known and not changed: there is no limit on how many uploads or scans one person can start; a copied session token works until it expires, also after signing out (D13); sign-up says when an email is already used (D16).
