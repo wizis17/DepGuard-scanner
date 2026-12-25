@@ -162,6 +162,41 @@ describe('"Scan a repo" on the Projects page (tracker 13.5)', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent('GitHub connected.')
   })
 
+  it('stops saying "GitHub connected." after a disconnect', async () => {
+    fakeServer({ signedIn: true, projects: [{ name: 'jj' }], github: { connect: true, connectedAs: 'alice', repos: REPOS } })
+    const user = renderAt('/projects?github=connected')
+    const dialog = await screen.findByRole('dialog', { name: 'Scan a repo' })
+    expect(within(dialog).getByText('GitHub connected.')).toBeInTheDocument()
+
+    await user.click(await within(dialog).findByRole('button', { name: 'Disconnect' }))
+
+    expect(await within(dialog).findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('GitHub connected.')).not.toBeInTheDocument()
+  })
+
+  it('offers to connect again when the connection turns out to have expired', async () => {
+    const { server, user } = await openProjects(github({ connect: true, connectedAs: 'alice', repos: REPOS }))
+    server.override('GET /api/github/repos', () => server.json(409, { error: 'Your GitHub connection has expired. Connect again.' }))
+
+    await user.click(pageButton())
+    const dialog = await screen.findByRole('dialog', { name: 'Scan a repo' })
+
+    expect(await within(dialog).findByText('Your GitHub connection has expired. Connect again.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+  })
+
+  it('makes no project when too many scans were started this hour', async () => {
+    const { user, server, dialog } = await openDialog()
+    const text = "You've started too many scans in the last hour. Try again later."
+    server.override('POST /api/github/lockfiles', () => server.json(429, { error: text }))
+
+    await user.type(linkField(), 'octo/shop')
+    await user.click(scanLink(dialog))
+
+    expect(await within(dialog).findByText(text)).toBeInTheDocument()
+    expect(server.projectNames()).toEqual(['jj'])
+  })
+
   it('offers it on the empty Projects page too', async () => {
     fakeServer({ signedIn: true })
     const user = renderAt('/projects')

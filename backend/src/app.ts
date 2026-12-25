@@ -9,6 +9,7 @@ import { createGitHubImportRouter } from "./modules/github/github-import.routes.
 import type { GitHubOptions } from "./modules/github/github-options.js";
 import { createProjectsRouter, type ProjectsOptions } from "./modules/projects/projects.routes.js";
 import { createFindingsRouter } from "./modules/scans/findings.routes.js";
+import { createScanLimit } from "./modules/scans/scan-limit.js";
 import { createScansRouter, type ScansOptions } from "./modules/scans/scans.routes.js";
 
 export interface AppOptions {
@@ -23,10 +24,13 @@ export interface AppOptions {
   scans: ScansOptions;
   /** GitHub REST API and, when set up, "Connect GitHub" (tracker 13.4). Injected so tests need no network. */
   github: GitHubOptions;
+  /** Scans each person may start per hour, however they start them (D56). Default 30. */
+  scanLimit?: number;
 }
 
-export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }: AppOptions) {
+export function createApp({ corsOrigin, checkDb, auth, projects, scans, github, scanLimit = 30 }: AppOptions) {
   const app = express();
+  const limit = createScanLimit(scanLimit);
 
   app.disable("x-powered-by");
   app.use(helmet());
@@ -38,13 +42,13 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }
   const connection = createGitHubConnectionRouters({ github, ownership: projects.ownership, secureCookies: auth.secureCookies }, auth.tokens);
   app.use("/api/auth/github/callback/connect", connection.callback);
   app.use("/api/auth", createAuthRouter({ ...auth, githubConnect: Boolean(github.connections && github.connect) }));
-  const imports = createGitHubImportRouter({ github, projects }, auth.tokens);
+  const imports = createGitHubImportRouter({ github, projects, scanLimit: limit }, auth.tokens);
   app.use("/api/github", imports.github);
   app.use("/api/github", connection.api);
   // Before the projects router, whose requireAuth would otherwise answer first.
   app.use("/api/projects", imports.projects);
-  app.use("/api/projects", createProjectsRouter(projects, auth.tokens));
-  app.use("/api/scans", createScansRouter(scans, auth.tokens));
+  app.use("/api/projects", createProjectsRouter({ ...projects, scanLimit: limit }, auth.tokens));
+  app.use("/api/scans", createScansRouter({ ...scans, scanLimit: limit }, auth.tokens));
   app.use("/api/findings", createFindingsRouter(scans, auth.tokens));
 
   // Liveness: the process is up.

@@ -7,6 +7,7 @@ import type { SessionTokens } from "../auth/token.js";
 import { requireOwner } from "../ownership/require-owner.js";
 import type { ProjectsOptions } from "../projects/projects.routes.js";
 import { readScanFiles } from "../scan-files/read-scan-files.js";
+import type { ScanLimit } from "../scans/scan-limit.js";
 import type { GitHubOptions } from "./github-options.js";
 import { GitHubApiError } from "./github-api.js";
 import { answerFor, GITHUB_TEXT } from "./problem-answer.js";
@@ -63,14 +64,19 @@ const checkScanBody: RequestHandler = (req, res, next) => {
  * "Scan a GitHub repository" (tracker 13.4, D49): find a public repo's lockfiles, then scan one.
  * `projects` is mounted at /api/projects, `github` at /api/github: finding a repo's lockfiles
  * without a project is the Projects page's "Scan a repo" (tracker 13.5), so a project is made only
- * for a repo that can be scanned. Both share one hourly count. In order: session, ownership (someone else's project never costs a
- * GitHub call), the body's checks, the person's token, then the hourly limit, so only requests that
- * reach GitHub count. Without a connection the limit is lower: those requests share GitHub's 60 an
+ * for a repo that can be scanned, by someone who has scans left this hour. Both share one hourly count.
+ * In order: session, ownership (someone else's project never costs a GitHub call), the body's checks,
+ * the hourly scans (D56), the person's token, then the hourly imports, so only requests that reach
+ * GitHub count as imports. Without a connection the limit is lower: those requests share GitHub's 60 an
  * hour for the whole server, and one person must not be able to spend them all.
  */
-export function createGitHubImportRouter({ github, projects }: { github: GitHubOptions; projects: ProjectsOptions }, tokens: SessionTokens) {
+export function createGitHubImportRouter(
+  { github, projects, scanLimit }: { github: GitHubOptions; projects: ProjectsOptions; scanLimit: ScanLimit },
+  tokens: SessionTokens,
+) {
   const router = Router();
-  const { api, connections, importLimit = 30, anonymousImportLimit = 10 } = github;
+  const { api, connections, connect, importLimit = 30, anonymousImportLimit = 10 } = github;
+  const canConnect = Boolean(connections && connect);
   const owned = requireOwner(projects.ownership, "project", "projectId");
 
   /** The person's own token when they have connected GitHub, else null (GitHub's shared limit). */
@@ -86,14 +92,14 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
     legacyHeaders: false,
     message: { error: GITHUB_TEXT.tooManyImports },
   });
-  const before = (check: RequestHandler) => [requireAuth(tokens), owned, check, withToken, limiter];
+  const before = (...checks: RequestHandler[]) => [requireAuth(tokens), owned, ...checks, withToken, limiter];
   const projectless = Router();
 
   /** GitHub's problem as an answer; a token GitHub refuses is forgotten. Other errors go on to Express. */
   async function answerError(error: unknown, res: Response, next: NextFunction, token: string | null) {
     if (!(error instanceof GitHubApiError)) return next(error);
     if (error.problem.kind === "unauthorized" && token !== null) await connections?.remove(res.locals.userId!);
-    const { status, body } = answerFor(error.problem, token !== null);
+    const { status, body } = answerFor(error.problem, { offerConnect: canConnect && token === null });
     res.status(status).json(body);
   }
 
@@ -110,9 +116,9 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
   };
 
   router.post("/:projectId/github/lockfiles", ...before(checkLockfilesBody), findLockfiles);
-  projectless.post("/lockfiles", requireAuth(tokens), checkLockfilesBody, withToken, limiter, findLockfiles);
+  projectless.post("/lockfiles", requireAuth(tokens), checkLockfilesBody, scanLimit.check, withToken, limiter, findLockfiles);
 
-  router.post("/:projectId/github/scans", ...before(checkScanBody), async (req, res, next) => {
+  router.post("/:projectId/github/scans", ...before(checkScanBody, scanLimit.count), async (req, res, next) => {
     const { repo, branch, commit, path } = res.locals.githubInput as ScanInput;
     const token = res.locals.githubToken as string | null;
     try {
@@ -121,8 +127,12 @@ export function createGitHubImportRouter({ github, projects }: { github: GitHubO
       const manifestPath = path === "package-lock.json" ? "package.json" : `${path.slice(0, -"package-lock.json".length)}package.json`;
       const manifest = await api.readFile(repo, commit, manifestPath, token);
 
-      // The same checks and messages as an upload (tracker 6.2–8.2). The files are never stored.
-      const files = readScanFiles({ originalname: path, buffer: lockfile }, manifest ? { originalname: manifestPath, buffer: manifest } : undefined);
+      // The same checks as an upload (tracker 6.2–8.2). The files are never stored.
+      const files = readScanFiles(
+        { originalname: path, buffer: lockfile },
+        manifest ? { originalname: manifestPath, buffer: manifest } : undefined,
+        "repository",
+      );
       if (!files.ok) return sendInvalid(res, files.problems);
       const { dependencies, skipped } = files.parsed;
       const scan = await projects.store.addScan(req.params.projectId as string, res.locals.userId!, {

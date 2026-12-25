@@ -22,6 +22,7 @@ export function buildTestApp(
   overrides: Partial<AppOptions> = {},
   {
     reportLimit = 100,
+    scanLimit = 100,
     loginLimit = 100,
     github,
     githubApi = noGitHub,
@@ -31,6 +32,7 @@ export function buildTestApp(
     anonymousImportLimit = 100,
   }: {
     reportLimit?: number;
+    scanLimit?: number;
     loginLimit?: number;
     github?: GitHubSignIn;
     githubApi?: GitHubApi;
@@ -63,6 +65,7 @@ export function buildTestApp(
     },
     scans: { store: projects.scans, ownership: projects.ownership, history: projects.history, startScan, reportLimit },
     github: { api: githubApi, connections, connect, importLimit, anonymousImportLimit },
+    scanLimit,
     ...overrides,
   };
   return { app: createApp(options), users: memory.users, options, projects, started };

@@ -16,7 +16,8 @@ export type JsonFileResult =
 // ignoreBOM: false (the default) strips a leading byte order mark.
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
-export function readJsonFile(file: { originalname: string; buffer: Buffer }): JsonFileResult {
+/** `called`: how the messages name the file; an upload shows them on the file's own card. */
+export function readJsonFile(file: { originalname: string; buffer: Buffer }, called = "This file"): JsonFileResult {
   // The extension is the only type check that means anything: browsers send
   // "application/json", "text/plain" or nothing depending on the OS.
   if (!/\.json$/i.test(file.originalname)) {
@@ -27,9 +28,9 @@ export function readJsonFile(file: { originalname: string; buffer: Buffer }): Js
   try {
     text = utf8.decode(file.buffer);
   } catch {
-    return content("This file isn't a text file.");
+    return content(`${called} isn't a text file.`);
   }
-  if (text.trim() === "") return content("This file is empty.");
+  if (text.trim() === "") return content(`${called} is empty.`);
 
   let json: unknown;
   try {
@@ -38,11 +39,11 @@ export function readJsonFile(file: { originalname: string; buffer: Buffer }): Js
     json = JSON.parse(text);
   } catch {
     const where = findJsonSyntaxError(text);
-    return content(where ? `This file isn't valid JSON (${describeJsonError(where)}).` : "This file isn't valid JSON.");
+    return content(where ? `${called} isn't valid JSON (${describeJsonError(where)}).` : `${called} isn't valid JSON.`);
   }
 
   if (typeof json !== "object" || json === null || Array.isArray(json)) {
-    return content("This file must contain a JSON object, like the files npm writes.");
+    return content(`${called} must contain a JSON object, like the files npm writes.`);
   }
   return { ok: true, json: json as Record<string, unknown> };
 }

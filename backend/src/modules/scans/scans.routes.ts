@@ -11,6 +11,7 @@ import { reportContent } from "../reports/report-content.js";
 import { buildCsv } from "../reports/report-csv.js";
 import { renderPdf } from "../reports/report-pdf.js";
 import { reportFilename } from "../reports/report-text.js";
+import type { ScanLimit } from "./scan-limit.js";
 import { SEVERITIES, type ScanStore, type Severity } from "./scan-store.js";
 
 export interface ScansOptions {
@@ -40,7 +41,10 @@ function readSeverities(value: unknown): Severity[] | undefined | null {
 }
 
 /** Guide §15 scan endpoints. Every route needs a session and ownership of :scanId. */
-export function createScansRouter({ store, ownership, history, startScan, reportLimit = 20 }: ScansOptions, tokens: SessionTokens) {
+export function createScansRouter(
+  { store, ownership, history, startScan, reportLimit = 20, scanLimit }: ScansOptions & { scanLimit: ScanLimit },
+  tokens: SessionTokens,
+) {
   const router = Router();
   router.use(requireAuth(tokens));
   const owned = requireOwner(ownership, "scan", "scanId");
@@ -53,7 +57,7 @@ export function createScansRouter({ store, ownership, history, startScan, report
   });
 
   // Tracker 12.4 (D39): "Scan again" re-checks the scan's saved packages against today's OSV data.
-  router.post("/:scanId/rescan", owned, async (req, res) => {
+  router.post("/:scanId/rescan", owned, scanLimit.count, async (req, res) => {
     const result = await store.rescan(req.params.scanId as string, res.locals.userId!);
     if (!result) return void res.status(404).json({ error: "Not found" }); // deleted since the check
     if (!result.ok) return void res.status(409).json({ error: STILL_RUNNING });

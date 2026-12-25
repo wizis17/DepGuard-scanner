@@ -56,7 +56,11 @@ export type ApiFailure =
   | { kind: 'signed-out' } // 401: the session expired or was never there
   | { kind: 'not-found' } // 404: missing, or someone else's (the API doesn't say which)
   | { kind: 'conflict' } // 409: the thing isn't in a state that allows this (e.g. a scan that is still running)
+  | { kind: 'too-many' } // 429: this person's hourly scans (D56) or reports a minute are used up
   | { kind: 'unavailable' } // network error or anything else
+
+/** The backend's text for a used-up scan limit (scan-limit.ts), for the pages that write their own messages. */
+export const TOO_MANY_SCANS = "You've started too many scans in the last hour. Try again later."
 
 export type ApiResult<T> = { ok: true; value: T } | ({ ok: false } & ApiFailure)
 
@@ -84,6 +88,8 @@ async function request<T>(
       return { ok: false, kind: 'not-found' }
     case 409:
       return { ok: false, kind: 'conflict' }
+    case 429:
+      return { ok: false, kind: 'too-many' }
     default:
       return { ok: false, kind: 'unavailable' }
   }
@@ -297,7 +303,7 @@ export async function downloadReport(
   scanId: string,
   format: ReportFormat,
   fetchImpl: typeof fetch = fetch,
-): Promise<ApiResult<{ blob: Blob; filename: string }> | { ok: false; kind: 'too-many' }> {
+): Promise<ApiResult<{ blob: Blob; filename: string }>> {
   try {
     const response = await fetchImpl(`${scanUrl(scanId)}/report?format=${format}`, undefined)
     if (!response.ok) {

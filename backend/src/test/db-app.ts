@@ -42,6 +42,7 @@ export function createDbApp(prisma: PrismaClient, githubApi: Partial<GitHubApi> 
       importLimit: 100,
       anonymousImportLimit: 100,
     },
+    scanLimit: 100,
   });
 
   return {

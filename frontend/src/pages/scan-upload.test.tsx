@@ -325,6 +325,33 @@ describe('scan upload on the project page', () => {
     expect(startButton()).toBeEnabled()
   })
 
+  it('keeps the files and says so when too many scans were started this hour', async () => {
+    const { server, user } = await openProject()
+    server.override('POST /api/projects/:id/scans', () => server.json(429, { error: 'Too many' }))
+
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE))
+    await user.click(startButton())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("You've started too many scans in the last hour. Try again later.")
+    expect(alert).not.toHaveTextContent('Check your connection')
+    expect(within(lockfileCard()).getByText('package-lock.json', { selector: '[data-file-name]' })).toBeInTheDocument()
+  })
+
+  it('keeps the chosen files while the person looks at the GitHub tab', async () => {
+    const { user } = await openProject()
+    await pick(user, 'lockfile', jsonFile('package-lock.json', LOCKFILE))
+    await pick(user, 'manifest', jsonFile('package.json', MANIFEST))
+
+    await user.click(screen.getByRole('tab', { name: 'From GitHub' }))
+    expect(screen.queryByRole('group', { name: 'package-lock.json' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Upload files' }))
+
+    expect(within(lockfileCard()).getByText('package-lock.json', { selector: '[data-file-name]' })).toBeInTheDocument()
+    expect(within(manifestCard()).getByText('package.json', { selector: '[data-file-name]' })).toBeInTheDocument()
+    expect(startButton()).toBeEnabled()
+  })
+
   it('shows "Project not found" if the project was deleted meanwhile', async () => {
     const { server, user } = await openProject()
     server.override('POST /api/projects/:id/scans', () => server.json(404, { error: 'Not found' }))

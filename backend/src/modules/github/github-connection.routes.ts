@@ -75,7 +75,7 @@ export function createGitHubConnectionRouters(
     } catch (error) {
       if (!(error instanceof GitHubApiError)) return next(error);
       if (error.problem.kind === "unauthorized") await connections.remove(res.locals.userId!);
-      const { status, body } = answerFor(error.problem, true);
+      const { status, body } = answerFor(error.problem, { offerConnect: false });
       res.status(status).json(body);
     }
   });
@@ -99,15 +99,21 @@ export function createGitHubConnectionRouters(
     if (error === "access_denied") return back("cancelled");
     if (typeof code !== "string" || code === "") return back("failed");
 
+    let replaced: string | undefined;
     try {
       const account = await connect.connect(code);
       if (account === "failed") return back("failed");
+      const earlier = await connections.get(userId);
       await connections.save(userId, { githubUserId: account.id, login: account.login, token: account.token });
+      if (earlier && earlier.token !== account.token) replaced = earlier.token;
       back("connected");
     } catch (err) {
       console.error("Connect GitHub:", err instanceof Error ? err.message : "unexpected error");
-      back("failed");
+      return back("failed");
     }
+    // Nothing uses the earlier token any more, so it shouldn't stay valid on GitHub. After the redirect:
+    // the person doesn't wait for it.
+    if (replaced) await connect.revoke(replaced);
   });
 
   return { api, callback };

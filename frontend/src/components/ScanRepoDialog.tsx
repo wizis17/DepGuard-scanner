@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { getProviders } from '../api/auth'
 import {
@@ -24,6 +24,8 @@ const TRUNCATED = 'This repository is too big to search, so only the root lockfi
 const ROOT_LOCKFILE = 'package-lock.json'
 /** The busy and choice key of the pasted link; repo rows use their "owner/name". */
 const LINK = '#link'
+/** The repo list itself, for a failure that isn't about one repo. */
+const REPOS = '#repos'
 
 type Failure = Exclude<GitHubResult<unknown>, { ok: true }>
 type Choice = { key: string; list: LockfileList; chosen: string }
@@ -44,7 +46,7 @@ function projectNameFor(repo: string, path: string) {
 }
 
 interface ScanRepoDialogProps {
-  /** Said once after coming back from GitHub (?github=…). */
+  /** Said once after coming back from GitHub (?github=…), until the person disconnects. */
   notice: string | null
   onClose(): void
   onSignedOut(): void
@@ -56,8 +58,9 @@ interface ScanRepoDialogProps {
  * repo (or uses the one already linked to it), starts the scan and opens it. Nothing is made for a
  * repo that can't be scanned.
  */
-export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogProps) {
+export function ScanRepoDialog({ notice: firstNotice, onClose, onSignedOut }: ScanRepoDialogProps) {
   const navigate = useNavigate()
+  const [notice, setNotice] = useState(firstNotice)
   // The user's projects, for the "project X" hints; scan() waits for the full list (projectsLoad).
   const [projects, setProjects] = useState<Project[]>([])
   const projectsLoad = useRef<Promise<Project[] | null> | null>(null)
@@ -96,6 +99,8 @@ export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogP
     }
   }, [])
 
+  const reposLoaded = useEffectEvent(showRepos)
+
   useEffect(() => {
     let current = true
     const load = listProjects().then((result) => (result.ok ? result.value : null))
@@ -114,12 +119,25 @@ export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogP
       setAccount({ setUp: true, connection: result.value })
       if (!result.value.connected) return
       const list = await listRepos()
-      if (current) setRepos(list.ok ? list.value : 'failed')
+      if (current) reposLoaded(list)
     })()
     return () => {
       current = false
     }
   }, [])
+
+  /** The person's repos, or why there are none: an expired connection is offered again, the rest can be retried. */
+  function showRepos(list: GitHubResult<RepoListItem[]>) {
+    if (list.ok) return setRepos(list.value)
+    if (list.kind === 'signed-out' || (list.kind === 'message' && list.text === EXPIRED)) return fail(list, REPOS)
+    setRepos('failed')
+  }
+
+  function forgetConnection() {
+    setAccount({ setUp: true, connection: { connected: false } })
+    setRepos(null)
+    setNotice(null)
+  }
 
   /** Tab and Shift+Tab stay inside the dialog. */
   function keepFocus(event: KeyboardEvent) {
@@ -141,10 +159,7 @@ export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogP
     setBusy(null)
     if (result.kind === 'signed-out') return onSignedOut()
     if (result.kind === 'message') {
-      if (result.text === EXPIRED) {
-        setAccount({ setUp: true, connection: { connected: false } })
-        setRepos(null)
-      }
+      if (result.text === EXPIRED) forgetConnection()
       return setFormError(result.text)
     }
     if (result.kind === 'invalid') {
@@ -196,15 +211,13 @@ export function ScanRepoDialog({ notice, onClose, onSignedOut }: ScanRepoDialogP
     const result = await disconnectGitHub()
     if (!result.ok) return fail(result, '#disconnect')
     setBusy(null)
-    setAccount({ setUp: true, connection: { connected: false } })
-    setRepos(null)
+    forgetConnection()
     setChoice(null)
   }
 
   async function retryRepos() {
     setRepos(null)
-    const list = await listRepos()
-    setRepos(list.ok ? list.value : 'failed')
+    showRepos(await listRepos())
   }
 
   function submitLink(event: FormEvent) {

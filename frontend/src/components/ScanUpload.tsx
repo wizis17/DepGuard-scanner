@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from 'react'
-import { startScan, type ScanSummary, type ScanWarning } from '../api/projects'
+import { startScan, TOO_MANY_SCANS, type ScanSummary, type ScanWarning } from '../api/projects'
 import { formatFileSize } from '../format'
 import { checkChosenFile, LOCKFILE_V1_NEEDS_MANIFEST, type Slot } from '../scan-files'
 import { primaryButton } from './button-styles'
@@ -81,6 +81,7 @@ export function ScanUpload({ projectId, onQueued, onSignedOut, onProjectGone }: 
     }
     if (result.kind === 'signed-out') return onSignedOut()
     if (result.kind === 'not-found') return onProjectGone()
+    if (result.kind === 'too-many') return setFormError(TOO_MANY_SCANS)
     if (result.kind !== 'invalid') return setFormError("Can't reach DepGuard.") // unavailable (an upload has no 409)
 
     const next: Partial<Record<Slot, string>> = {}
