@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
+import { sendInvalid } from "./http/invalid-input.js";
 import { createAuthRouter, type AuthOptions } from "./modules/auth/auth.routes.js";
 import { createGitHubConnectionRouters } from "./modules/github/github-connection.routes.js";
 import { createGitHubImportRouter } from "./modules/github/github-import.routes.js";
@@ -67,6 +68,13 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }
   });
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    // A request Express couldn't read (broken JSON, too large, a bad address) is the sender's mistake.
+    // It isn't logged: the error carries the whole body, which on sign-in holds a password.
+    const status: unknown = err?.status;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      if (err.type === "entity.parse.failed") return sendInvalid(res, [{ field: "body", message: "This request isn't valid JSON." }]);
+      return void res.status(status).json({ error: status === 413 ? "Request too large" : "Bad request" });
+    }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   };

@@ -47,6 +47,10 @@ export function createGitHubConnectionRouters(
   // A one-time state in a short-lived cookie that only the callback receives, so nobody can finish
   // a connection in someone else's browser. The project is kept only when it is the person's own.
   api.get("/connect", async (req, res) => {
+    // Only from DepGuard's own pages (tracker 14.3): a link on another site could otherwise connect an
+    // account without its owner asking. "none" is a typed address; old browsers don't send the header.
+    const from = req.get("Sec-Fetch-Site");
+    if (from !== undefined && from !== "same-origin" && from !== "none") return res.redirect(302, "/projects");
     const projectId = typeof req.query.projectId === "string" ? req.query.projectId : "";
     const mine = UUID.test(projectId) && (await ownership.isOwner("project", projectId, res.locals.userId!));
     const state = randomBytes(32).toString("base64url");

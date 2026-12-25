@@ -1,9 +1,15 @@
 import type { FieldProblem } from "../../http/invalid-input.js";
+import { isStorable } from "../../http/storable.js";
 import { LockfileParseError, readLockfile, type ParsedLockfile } from "../parser/lockfile.js";
 import { compareWithManifest, type ManifestWarning } from "../parser/manifest-check.js";
 import { checkScanFile, LOCKFILE_V1_NEEDS_MANIFEST } from "./check-file.js";
 
 export type ScanFile = { originalname: string; buffer: Buffer };
+
+// Names with characters the database can't keep (tracker 14.3). npm never writes them, so the file
+// was damaged or made by hand: it is refused, not scanned with changed names.
+const BAD_LOCKFILE_TEXT = "This lockfile has characters npm never writes. Run npm install to make a new one.";
+const BAD_MANIFEST_TEXT = "This package.json has characters npm never writes. Fix it, or remove it to scan the lockfile alone.";
 
 export type ScanFilesResult =
   | { ok: true; parsed: ParsedLockfile; warnings: ManifestWarning[] }
@@ -38,8 +44,10 @@ export function readScanFiles(lockfile: ScanFile | undefined, manifest: ScanFile
     if (!(error instanceof LockfileParseError)) throw error;
     return { ok: false, problems: [{ field: "lockfile", message: error.message }] };
   }
+  if (!isStorable(parsed)) return { ok: false, problems: [{ field: "lockfile", message: BAD_LOCKFILE_TEXT }] };
   // Tracker 8.2: a package.json that no longer matches the lockfile doesn't stop the scan,
   // but the user is told the result may be out of date.
   const warnings = manifestCheck?.ok ? compareWithManifest(lockfileCheck.json, manifestCheck.json) : [];
+  if (!isStorable(warnings)) return { ok: false, problems: [{ field: "manifest", message: BAD_MANIFEST_TEXT }] };
   return { ok: true, parsed, warnings };
 }

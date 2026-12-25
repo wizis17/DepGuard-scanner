@@ -30,7 +30,8 @@ const EmailsAnswer = z.array(z.object({ email: z.string(), primary: z.boolean(),
 /** One OAuth app's side of the code exchange, shared by sign-in and connect. */
 function oauthCalls(fetchImpl: typeof fetch, timeoutMs: number, clientId: string, clientSecret: string) {
   async function readJson(url: string, init: RequestInit): Promise<unknown> {
-    const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    // No redirects (tracker 14.3): these calls carry the app's secret or a token, and GitHub doesn't redirect them.
+    const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     return response.json();
   }
@@ -137,6 +138,7 @@ export function createGitHubConnect(options: {
             "User-Agent": "DepGuard",
           },
           body: JSON.stringify({ access_token: token }),
+          redirect: "error",
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {

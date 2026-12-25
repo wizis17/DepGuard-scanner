@@ -77,6 +77,13 @@ const MAX_V1_PATH_CHARACTERS = 20_000_000;
  */
 const MAX_LOOKUP_CHARACTERS = 20_000_000;
 
+/**
+ * npm's own limits: 214 characters for a name, 256 for a version (semver). A longer one can't be a
+ * published package, and PostgreSQL can't index one of several thousand characters (tracker 14.3).
+ */
+const MAX_NAME_CHARACTERS = 214;
+const MAX_VERSION_CHARACTERS = 256;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -172,8 +179,13 @@ export function readLockfile(json: Record<string, unknown>, manifest?: Record<st
     }
     // Folder name; for an alias ("my-lodash": "npm:lodash@…") this is the alias.
     const installName = path.slice(path.lastIndexOf(NODE_MODULES) + NODE_MODULES.length);
+    const name = typeof entry.name === "string" ? entry.name : installName;
+    if (name.length > MAX_NAME_CHARACTERS || entry.version.length > MAX_VERSION_CHARACTERS) {
+      skipped.push({ path, reason: "malformed entry" });
+      continue;
+    }
     dependencies.push({
-      name: typeof entry.name === "string" ? entry.name : installName,
+      name,
       version: entry.version,
       isDirect: directPaths.has(path),
       isDev: entry.dev === true,

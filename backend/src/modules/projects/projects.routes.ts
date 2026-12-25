@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { invalidInput, sendInvalid } from "../../http/invalid-input.js";
+import { isStorable, UNSTORABLE_TEXT } from "../../http/storable.js";
 import { MAX_UPLOAD_BYTES } from "../scan-files/json-file.js";
 import { readScanFiles } from "../scan-files/read-scan-files.js";
 import { replyAfterBody } from "../scan-files/reply-after-body.js";
@@ -21,13 +22,14 @@ export interface ProjectsOptions {
   startScan: (scanId: string) => void;
 }
 
-const name = z.string().trim().min(1, "Enter a project name").max(100, "Name is too long (100 characters max)");
+const name = z.string().trim().min(1, "Enter a project name").max(100, "Name is too long (100 characters max)").refine(isStorable, UNSTORABLE_TEXT);
 
 // "" and "   " mean "no description" and are stored as null.
 const description = z
   .string()
   .trim()
   .max(500, "Description is too long (500 characters max)")
+  .refine(isStorable, UNSTORABLE_TEXT)
   .transform((text) => text || null);
 
 const CreateBody = z.object({
