@@ -1,0 +1,8 @@
+{
+  "name": "eval-no-fix",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "ip": "2.0.1"
+  }
+}

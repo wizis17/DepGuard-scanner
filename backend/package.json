@@ -7,6 +7,7 @@
     "build": "prisma generate && tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:security": "vitest run src/test/security",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
@@ -18,7 +19,9 @@
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
-    "db:test:prepare": "node scripts/prepare-test-db.mjs"
+    "db:test:prepare": "node scripts/prepare-test-db.mjs",
+    "eval:save-osv": "node scripts/save-evaluation-osv.mjs",
+    "eval:measure": "tsx scripts/measure-evaluation.ts"
   },
   "author": "",
   "license": "UNLICENSED",

@@ -39,9 +39,12 @@ export function parseRepoLink(text: string): RepoName | null {
   return { owner, name };
 }
 
+/** Half a surrogate pair: not real text, and encodeURIComponent throws on it (tracker 14.3). */
+const HALF_CHARACTER = /\p{Surrogate}/u;
+
 /** A branch name that is safe to send (git's ref rules, a little stricter). */
 export function isBranchName(text: string): boolean {
-  if (text.length === 0 || text.length > 255) return false;
+  if (text.length === 0 || text.length > 255 || HALF_CHARACTER.test(text)) return false;
   if (/[\u0000- \u007f~^:?*[\\]/.test(text)) return false;
   if (text.includes("..") || text.includes("@{") || text.includes("//")) return false;
   return !/^[/.]|[/.]$/.test(text);
@@ -50,7 +53,7 @@ export function isBranchName(text: string): boolean {
 /** A lockfile path from "Find lockfiles": inside the repo, outside node_modules. */
 export function isLockfilePath(text: string): boolean {
   const parts = text.split("/");
-  if (parts[parts.length - 1] !== "package-lock.json") return false;
+  if (parts[parts.length - 1] !== "package-lock.json" || HALF_CHARACTER.test(text)) return false;
   return parts.every((part) => part !== "" && part !== "." && part !== ".." && part !== "node_modules" && !/[\u0000-\u001f\\]/.test(part));
 }
 

@@ -1,0 +1,234 @@
+{
+  "measuredAt": "2026-12-25T07:33:17.132Z",
+  "commit": "0119d26",
+  "machine": "13th Gen Intel(R) Core(TM) i7-13650HX, 16 GB memory, Windows_NT 10.0.26300, Node v26.4.0",
+  "runsPerSize": 10,
+  "osv": {
+    "requests": 364,
+    "failed": 0
+  },
+  "scores": [
+    {
+      "name": "cut-off",
+      "toRefuse": true,
+      "refused": true,
+      "expected": 0,
+      "found": 0,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "git-dependency",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 1,
+      "found": 1,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "multiple",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 8,
+      "found": 8,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "no-fix",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 1,
+      "found": 1,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "no-match",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 0,
+      "found": 0,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "no-packages",
+      "toRefuse": true,
+      "refused": true,
+      "expected": 0,
+      "found": 0,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "partly-patched",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 2,
+      "found": 2,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 2,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "patched",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 0,
+      "found": 0,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 4,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "transitive",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 1,
+      "found": 1,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 0,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    },
+    {
+      "name": "vulnerable",
+      "toRefuse": false,
+      "refused": false,
+      "expected": 3,
+      "found": 3,
+      "missed": [],
+      "notMeasured": [],
+      "mustNotReport": 1,
+      "wronglyReported": [],
+      "unexpected": [],
+      "differences": []
+    }
+  ],
+  "timings": [
+    {
+      "label": "`vulnerable` (small)",
+      "packages": 6,
+      "findings": 3,
+      "first": [
+        809,
+        932,
+        713,
+        705,
+        4952,
+        717,
+        745,
+        792,
+        731,
+        780
+      ],
+      "repeat": [
+        421,
+        418,
+        422,
+        423,
+        575,
+        424,
+        463,
+        417,
+        411,
+        973
+      ],
+      "leftOut": 0
+    },
+    {
+      "label": "`npm-sample` (Express API)",
+      "packages": 54,
+      "findings": 23,
+      "first": [
+        2029,
+        1968,
+        2095,
+        2148,
+        6494,
+        2292,
+        2171,
+        1974,
+        2274,
+        2051
+      ],
+      "repeat": [
+        474,
+        518,
+        770,
+        461,
+        543,
+        457,
+        531,
+        644,
+        439,
+        462
+      ],
+      "leftOut": 0
+    },
+    {
+      "label": "DepGuard's own backend",
+      "packages": 404,
+      "findings": 2,
+      "first": [
+        1289,
+        1237,
+        1880,
+        1147,
+        1115,
+        1197,
+        1205,
+        1609,
+        1478,
+        1470
+      ],
+      "repeat": [
+        868,
+        1497,
+        860,
+        767,
+        697,
+        757,
+        1641,
+        731,
+        714,
+        795
+      ],
+      "leftOut": 0
+    }
+  ]
+}

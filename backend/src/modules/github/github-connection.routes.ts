@@ -24,8 +24,8 @@ function sameState(a: string, b: string) {
 
 /**
  * "Connect GitHub" (tracker 13.4, D49): `api` at /api/github (status, start, disconnect, repo list)
- * and `callback` at /api/auth/github/callback/connect (below the registered OAuth callback, so
- * GitHub accepts it). Without connections and connect, every route answers 404.
+ * and `callback` at /api/auth/github/callback/connect (registered on GitHub as the OAuth app's
+ * second callback URL). Without connections and connect, every route answers 404.
  */
 export function createGitHubConnectionRouters(
   { github, ownership, secureCookies }: { github: GitHubOptions; ownership: OwnershipStore; secureCookies: boolean },
@@ -47,6 +47,10 @@ export function createGitHubConnectionRouters(
   // A one-time state in a short-lived cookie that only the callback receives, so nobody can finish
   // a connection in someone else's browser. The project is kept only when it is the person's own.
   api.get("/connect", async (req, res) => {
+    // Only from DepGuard's own pages (tracker 14.3): a link on another site could otherwise connect an
+    // account without its owner asking. "none" is a typed address; old browsers don't send the header.
+    const from = req.get("Sec-Fetch-Site");
+    if (from !== undefined && from !== "same-origin" && from !== "none") return res.redirect(302, "/projects");
     const projectId = typeof req.query.projectId === "string" ? req.query.projectId : "";
     const mine = UUID.test(projectId) && (await ownership.isOwner("project", projectId, res.locals.userId!));
     const state = randomBytes(32).toString("base64url");
@@ -71,7 +75,7 @@ export function createGitHubConnectionRouters(
     } catch (error) {
       if (!(error instanceof GitHubApiError)) return next(error);
       if (error.problem.kind === "unauthorized") await connections.remove(res.locals.userId!);
-      const { status, body } = answerFor(error.problem, true);
+      const { status, body } = answerFor(error.problem, { offerConnect: false });
       res.status(status).json(body);
     }
   });
@@ -95,15 +99,21 @@ export function createGitHubConnectionRouters(
     if (error === "access_denied") return back("cancelled");
     if (typeof code !== "string" || code === "") return back("failed");
 
+    let replaced: string | undefined;
     try {
       const account = await connect.connect(code);
       if (account === "failed") return back("failed");
+      const earlier = await connections.get(userId);
       await connections.save(userId, { githubUserId: account.id, login: account.login, token: account.token });
+      if (earlier && earlier.token !== account.token) replaced = earlier.token;
       back("connected");
     } catch (err) {
       console.error("Connect GitHub:", err instanceof Error ? err.message : "unexpected error");
-      back("failed");
+      return back("failed");
     }
+    // Nothing uses the earlier token any more, so it shouldn't stay valid on GitHub. After the redirect:
+    // the person doesn't wait for it.
+    if (replaced) await connect.revoke(replaced);
   });
 
   return { api, callback };

@@ -1,0 +1,8 @@
+{
+  "kind": "malformed",
+  "about": "The lockfile of \"vulnerable\" without its \"packages\" section.",
+  "rejected": {
+    "field": "lockfile",
+    "mentions": "packages"
+  }
+}

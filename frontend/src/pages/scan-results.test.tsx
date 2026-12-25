@@ -297,6 +297,16 @@ describe('Scan again (tracker 12.4, D39)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("hasn't finished yet"))
   })
 
+  it('says when too many scans were started this hour', async () => {
+    const { server, scanId } = serverWith('COMPLETED')
+    server.override('POST /api/scans/:id/rescan', () => server.json(429, { error: 'Too many' }))
+    const user = await openResults(scanId)
+
+    await user.click(scanAgain())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("You've started too many scans in the last hour. Try again later.")
+  })
+
   it('is offered on a failed scan, next to uploading the lockfile again, and only once', async () => {
     const { server, scanId } = serverThatQueuesTheNewScan('FAILED')
     const user = await openResults(scanId)

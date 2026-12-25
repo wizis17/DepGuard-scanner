@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { invalidInput, sendInvalid } from "../../http/invalid-input.js";
+import { isStorable, UNSTORABLE_TEXT } from "../../http/storable.js";
 import { MAX_UPLOAD_BYTES } from "../scan-files/json-file.js";
 import { readScanFiles } from "../scan-files/read-scan-files.js";
 import { replyAfterBody } from "../scan-files/reply-after-body.js";
@@ -10,6 +11,7 @@ import type { SessionTokens } from "../auth/token.js";
 import type { HistoryStore } from "../history/history-store.js";
 import type { OwnershipStore } from "../ownership/ownership-store.js";
 import { requireOwner } from "../ownership/require-owner.js";
+import type { ScanLimit } from "../scans/scan-limit.js";
 import type { ProjectChanges, ProjectStore } from "./project-store.js";
 
 export interface ProjectsOptions {
@@ -21,13 +23,14 @@ export interface ProjectsOptions {
   startScan: (scanId: string) => void;
 }
 
-const name = z.string().trim().min(1, "Enter a project name").max(100, "Name is too long (100 characters max)");
+const name = z.string().trim().min(1, "Enter a project name").max(100, "Name is too long (100 characters max)").refine(isStorable, UNSTORABLE_TEXT);
 
 // "" and "   " mean "no description" and are stored as null.
 const description = z
   .string()
   .trim()
   .max(500, "Description is too long (500 characters max)")
+  .refine(isStorable, UNSTORABLE_TEXT)
   .transform((text) => text || null);
 
 const CreateBody = z.object({
@@ -42,7 +45,10 @@ const UpdateBody = z
   });
 
 /** Guide §15 project endpoints. Every route needs a session; :projectId routes also ownership. */
-export function createProjectsRouter({ store, ownership, history, startScan }: ProjectsOptions, tokens: SessionTokens) {
+export function createProjectsRouter(
+  { store, ownership, history, startScan, scanLimit }: ProjectsOptions & { scanLimit: ScanLimit },
+  tokens: SessionTokens,
+) {
   const router = Router();
   // Before requireAuth, so a 401 or 404 to an upload isn't lost to a dropped connection.
   // Two files of 5 MB plus multipart headers; anything bigger is cut off.
@@ -91,9 +97,9 @@ export function createProjectsRouter({ store, ownership, history, startScan }: P
     res.status(204).end();
   });
 
-  // Upload (tracker 6.2). Ownership is checked before the body is read. Files that fail
+  // Upload (tracker 6.2). Ownership and the hourly limit are checked before the body is read. Files that fail
   // the checks get 400/413 and never create a scan (guide §10).
-  router.post("/:projectId/scans", owned, receiveUpload(), async (req, res) => {
+  router.post("/:projectId/scans", owned, scanLimit.count, receiveUpload(), async (req, res) => {
     const files = (req.files ?? {}) as UploadedFiles;
     const lockfile = files.lockfile?.[0];
 

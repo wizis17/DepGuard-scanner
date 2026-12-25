@@ -49,17 +49,28 @@ export function ProjectPage() {
   // Tracker 13.4: upload files, or read them from a GitHub repo. Coming back from GitHub opens GitHub.
   const [searchParams, setSearchParams] = useSearchParams()
   const githubParam = searchParams.get('github')
-  const [notice] = useState(() => connectNotice(githubParam))
+  const [notice, setNotice] = useState(() => connectNotice(githubParam))
+  const noticeDone = useCallback(() => setNotice(null), [])
   const [source, setSource] = useState<Source>(githubParam === null ? 'upload' : 'github')
   const [providers, setProviders] = useState<Providers>({ github: false, githubConnect: false })
+  // A tab is made when it is first opened, then kept (hidden), so chosen files and a pasted link are
+  // still there after a look at the other tab. GitHub is asked for nothing until its tab is opened.
+  const [opened, setOpened] = useState<Source[]>([source])
   const tabs = useRef<Record<Source, HTMLButtonElement | null>>({ upload: null, github: null })
+
+  function openTab(next: Source) {
+    if (next === source) return
+    setSource(next)
+    setOpened((current) => (current.includes(next) ? current : [...current, next]))
+    noticeDone()
+  }
 
   /** Left and right arrows move between the two tabs (WAI-ARIA tabs pattern). */
   function switchTab(event: KeyboardEvent) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
     const next: Source = source === 'upload' ? 'github' : 'upload'
-    setSource(next)
+    openTab(next)
     tabs.current[next]?.focus()
   }
 
@@ -279,26 +290,30 @@ export function ProjectPage() {
                 aria-selected={source === key}
                 aria-controls={`panel-${key}`}
                 tabIndex={source === key ? 0 : -1}
-                onClick={() => setSource(key)}
+                onClick={() => openTab(key)}
                 className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold ${source === key ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <div role="tabpanel" id={`panel-${source}`} aria-labelledby={`tab-${source}`}>
-            {source === 'upload' ? (
+          <div role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" hidden={source !== 'upload'}>
+            {opened.includes('upload') && (
               <ScanUpload
                 projectId={project.id}
                 onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
                 onSignedOut={sessionEnded}
                 onProjectGone={() => setLoad({ status: 'not-found' })}
               />
-            ) : (
+            )}
+          </div>
+          <div role="tabpanel" id="panel-github" aria-labelledby="tab-github" hidden={source !== 'github'}>
+            {opened.includes('github') && (
               <GitHubImport
                 projectId={project.id}
                 providers={providers}
                 notice={notice}
+                onNoticeDone={noticeDone}
                 onQueued={(scan) => setLoad({ status: 'ready', project: { ...project, scans: [scan, ...project.scans] } })}
                 onSignedOut={sessionEnded}
                 onProjectGone={() => setLoad({ status: 'not-found' })}

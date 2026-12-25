@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useState, type FormEvent } from 'react'
 import type { Providers } from '../api/auth'
 import {
   connectUrl,
@@ -24,8 +24,9 @@ const TRUNCATED = 'This repository is too big to search, so only the root lockfi
 interface GitHubImportProps {
   projectId: string
   providers: Providers
-  /** Said once after coming back from GitHub (?github=…). */
+  /** Said once after coming back from GitHub (?github=…), until the person moves on. */
   notice: string | null
+  onNoticeDone(): void
   onQueued(scan: ScanSummary): void
   onSignedOut(): void
   onProjectGone(): void
@@ -37,9 +38,9 @@ type Failure = Exclude<GitHubResult<unknown>, { ok: true }>
  * "From GitHub" on the project page (tracker 13.4, D49): paste a public repo link (any account),
  * or pick one of your own public repos once GitHub is connected; then a lockfile; then a normal scan.
  */
-export function GitHubImport({ projectId, providers, notice, onQueued, onSignedOut, onProjectGone }: GitHubImportProps) {
+export function GitHubImport({ projectId, providers, notice, onNoticeDone, onQueued, onSignedOut, onProjectGone }: GitHubImportProps) {
   const [connection, setConnection] = useState<GitHubConnection | null>(null)
-  const [repos, setRepos] = useState<RepoListItem[] | null>(null)
+  const [repos, setRepos] = useState<RepoListItem[] | 'failed' | null>(null)
   const [filter, setFilter] = useState('')
   const [repo, setRepo] = useState('')
   const [branch, setBranch] = useState('')
@@ -52,41 +53,52 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
   const [warnings, setWarnings] = useState<ScanWarning[]>([])
   const reposTitle = useId()
   const lockfilesTitle = useId()
-  // The sidebar shows the GitHub connection too (tracker 13.6).
-  const { githubChanged } = useScanRepo()
+  // The sidebar shows the GitHub connection too (tracker 13.6), and its "Scan a repo" can disconnect it.
+  const { githubChanged, closedCount } = useScanRepo()
 
-  const loadRepos = async () => {
-    const result = await listRepos()
-    if (result.ok) return setRepos(result.value)
-    fail(result, false)
+  /** The person's repos, or why there are none: an expired connection is offered again, the rest can be retried. */
+  function showRepos(list: GitHubResult<RepoListItem[]>) {
+    if (list.ok) return setRepos(list.value)
+    if (list.kind === 'signed-out' || (list.kind === 'message' && list.text === EXPIRED)) return fail(list, false)
+    setRepos('failed')
   }
 
+  const reposLoaded = useEffectEvent(showRepos)
+
+  // Read when the tab opens, and again after the "Scan a repo" window closes.
   useEffect(() => {
     if (!providers.githubConnect) return
     let current = true
     void getConnection().then(async (result) => {
       if (!current || !result.ok) return
       setConnection(result.value)
-      if (result.value.connected) {
-        const list = await listRepos()
-        if (current && list.ok) setRepos(list.value)
-      }
+      if (!result.value.connected) return setRepos(null)
+      const list = await listRepos()
+      if (current) reposLoaded(list)
     })
     return () => {
       current = false
     }
-  }, [providers.githubConnect])
+  }, [providers.githubConnect, closedCount])
+
+  async function retryRepos() {
+    setRepos(null)
+    showRepos(await listRepos())
+  }
+
+  function forgetConnection() {
+    setConnection({ connected: false })
+    setRepos(null)
+    onNoticeDone()
+    githubChanged()
+  }
 
   /** Shows a failed request where it belongs. `forProject`: a 404 means the project is gone. */
   function fail(result: Failure, forProject: boolean) {
     if (result.kind === 'signed-out') return onSignedOut()
     if (result.kind === 'not-found') return forProject ? onProjectGone() : setFormError("GitHub didn't answer. Try again.")
     if (result.kind === 'message') {
-      if (result.text === EXPIRED) {
-        setConnection({ connected: false })
-        setRepos(null)
-        githubChanged()
-      }
+      if (result.text === EXPIRED) forgetConnection()
       return setFormError(result.text)
     }
     const next: { repo?: string; branch?: string } = {}
@@ -134,12 +146,10 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
     const result = await disconnectGitHub()
     setBusy(null)
     if (!result.ok) return fail(result, false)
-    setConnection({ connected: false })
-    setRepos(null)
-    githubChanged()
+    forgetConnection()
   }
 
-  const shown = (repos ?? []).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()))
+  const shown = (Array.isArray(repos) ? repos : []).filter((r) => r.fullName.toLowerCase().includes(filter.trim().toLowerCase()))
   const onlyOne = found?.lockfiles.length === 1
 
   return (
@@ -167,9 +177,11 @@ export function GitHubImport({ projectId, providers, notice, onQueued, onSignedO
             </span>
           </div>
           {repos === null ? (
+            <p className="text-sm text-muted">Loading your repos…</p>
+          ) : repos === 'failed' ? (
             <p className="text-sm text-muted">
-              Loading your repos…{' '}
-              <button type="button" className="underline" onClick={loadRepos}>
+              Can't load your repos.{' '}
+              <button type="button" className="font-semibold text-brand underline-offset-2 hover:underline" onClick={retryRepos}>
                 Try again
               </button>
             </p>

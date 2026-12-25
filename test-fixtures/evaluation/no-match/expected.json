@@ -1,0 +1,10 @@
+{
+  "kind": "no-match",
+  "about": "Three packages with no published advisory.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 3,
+  "status": "COMPLETED",
+  "findings": [],
+  "notAffected": [],
+  "skipped": []
+}

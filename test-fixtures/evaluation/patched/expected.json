@@ -1,0 +1,39 @@
+{
+  "kind": "patched",
+  "about": "The same three packages at versions where those advisories are fixed.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 6,
+  "status": "COMPLETED",
+  "findings": [],
+  "notAffected": [
+    {
+      "package": "minimist",
+      "version": "1.2.8",
+      "advisory": "GHSA-xvch-5gv4-984h",
+      "reason": "fixed",
+      "source": "https://github.com/advisories/GHSA-xvch-5gv4-984h"
+    },
+    {
+      "package": "braces",
+      "version": "3.0.3",
+      "advisory": "GHSA-grv7-fg5c-xmjg",
+      "reason": "fixed",
+      "source": "https://github.com/advisories/GHSA-grv7-fg5c-xmjg"
+    },
+    {
+      "package": "json5",
+      "version": "2.2.3",
+      "advisory": "GHSA-9c47-m6qq-7p4h",
+      "reason": "fixed",
+      "source": "https://github.com/advisories/GHSA-9c47-m6qq-7p4h"
+    },
+    {
+      "package": "braces",
+      "version": "3.0.3",
+      "advisory": "GHSA-vfj7-8cjw-p6xm",
+      "reason": "withdrawn",
+      "source": "https://github.com/advisories/GHSA-vfj7-8cjw-p6xm"
+    }
+  ],
+  "skipped": []
+}

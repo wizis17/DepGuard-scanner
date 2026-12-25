@@ -207,6 +207,36 @@ describe("Connect GitHub (tracker 13.4, D49)", () => {
     quiet.mockRestore();
   });
 
+  it("asks GitHub to cancel the token a new connection replaces, once the new one is saved", async () => {
+    const { alice, project, connect, connections, aliceId } = await setUp();
+    await connections.save(aliceId, { githubUserId: "7", login: "old-alice", token: "gho_old" });
+    let savedWhenRevoked: string | undefined;
+    connect.revoke.mockImplementation(async () => void (savedWhenRevoked = (await connections.get(aliceId))?.token));
+    const { state } = await start(alice, project.id);
+
+    const res = await alice.get(`${CALLBACK}?code=code-1&state=${state}`).expect(302);
+
+    expect(res.headers.location).toBe(`/projects/${project.id}?github=connected`);
+    expect(connect.revoke.mock.calls).toEqual([["gho_old"]]);
+    expect(savedWhenRevoked).toBe(ACCOUNT.token);
+  });
+
+  it("cancels nothing on a first connection, when GitHub gives the same token again, or when connecting fails", async () => {
+    const first = await setUp();
+    const one = await start(first.alice, first.project.id);
+    await first.alice.get(`${CALLBACK}?code=code-1&state=${one.state}`).expect(302);
+    const again = await start(first.alice, first.project.id); // the stub gives the same token
+    await first.alice.get(`${CALLBACK}?code=code-2&state=${again.state}`).expect(302);
+    expect(first.connect.revoke).not.toHaveBeenCalled();
+
+    const failing = await setUp(stubConnect("failed"));
+    await failing.connections.save(failing.aliceId, { githubUserId: "42", login: "alice", token: "gho_old" });
+    const { state } = await start(failing.alice, failing.project.id);
+    await failing.alice.get(`${CALLBACK}?code=code-1&state=${state}`).expect(302);
+    expect(failing.connect.revoke).not.toHaveBeenCalled();
+    expect((await failing.connections.get(failing.aliceId))?.token).toBe("gho_old");
+  });
+
   it("disconnects: forgets the token on DepGuard and asks GitHub to revoke it", async () => {
     const { alice, connect, connections, aliceId } = await setUp();
     await connections.save(aliceId, { githubUserId: "42", login: "alice", token: ACCOUNT.token });

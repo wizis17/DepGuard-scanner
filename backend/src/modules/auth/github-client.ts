@@ -30,7 +30,8 @@ const EmailsAnswer = z.array(z.object({ email: z.string(), primary: z.boolean(),
 /** One OAuth app's side of the code exchange, shared by sign-in and connect. */
 function oauthCalls(fetchImpl: typeof fetch, timeoutMs: number, clientId: string, clientSecret: string) {
   async function readJson(url: string, init: RequestInit): Promise<unknown> {
-    const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    // No redirects (tracker 14.3): these calls carry the app's secret or a token, and GitHub doesn't redirect them.
+    const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     return response.json();
   }
@@ -97,8 +98,9 @@ export interface GitHubConnect {
 }
 
 /**
- * The same OAuth app as sign-in. GitHub accepts a redirect_uri below the registered callback, so the
- * connect flow returns to `<callback>/connect` and nothing new has to be registered on GitHub.
+ * The same OAuth app as sign-in, returning to `<callback>/connect`. That address must be registered on
+ * GitHub as a second callback URL: apps made since 3 Aug 2026 need an exact match, and without it
+ * GitHub shows "Invalid Redirect URI" (backend/.env.example).
  */
 export function createGitHubConnect(options: {
   clientId: string;
@@ -137,6 +139,7 @@ export function createGitHubConnect(options: {
             "User-Agent": "DepGuard",
           },
           body: JSON.stringify({ access_token: token }),
+          redirect: "error",
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {

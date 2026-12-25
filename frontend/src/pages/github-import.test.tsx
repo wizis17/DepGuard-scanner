@@ -18,6 +18,8 @@ async function openProject(github: FakeGitHub = {}, query = '') {
 }
 
 const githubTab = () => screen.getByRole('tab', { name: 'From GitHub' })
+const uploadTab = () => screen.getByRole('tab', { name: 'Upload files' })
+const main = () => within(screen.getByRole('main'))
 const linkField = () => screen.getByLabelText('Repository link')
 
 describe('scan a GitHub repository on the project page (tracker 13.4, D49)', () => {
@@ -138,6 +140,96 @@ describe('scan a GitHub repository on the project page (tracker 13.4, D49)', () 
     expect(screen.queryByRole('list', { name: 'Your repos' })).not.toBeInTheDocument()
     // The sidebar's GitHub line follows (tracker 13.6).
     expect(await within(document.getElementById('sidebar')!).findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+  })
+
+  it('keeps the link, branch and found lockfiles while the person looks at the upload tab', async () => {
+    const { user } = await openProject({ lockfiles: ['package-lock.json', 'web/package-lock.json'] })
+    await user.click(githubTab())
+    await user.type(linkField(), 'octo/shop')
+    await user.type(screen.getByLabelText('Branch (optional)'), 'dev')
+    await user.click(screen.getByRole('button', { name: 'Find lockfiles' }))
+    await user.click(await screen.findByRole('radio', { name: 'web/package-lock.json' }))
+
+    await user.click(uploadTab())
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    await user.click(githubTab())
+
+    expect(linkField()).toHaveValue('octo/shop')
+    expect(screen.getByLabelText('Branch (optional)')).toHaveValue('dev')
+    expect(screen.getByRole('radio', { name: 'web/package-lock.json' })).toBeChecked()
+  })
+
+  it("asks GitHub for the person's repos only once the GitHub tab is opened, and only once", async () => {
+    const { user, server } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS })
+    const listed = () => server.requests.filter((r) => r === 'GET /api/github/repos')
+    await main().findByRole('button', { name: 'Start scan' })
+    expect(listed()).toHaveLength(0)
+
+    await user.click(githubTab())
+    await screen.findByRole('list', { name: 'Your repos' })
+    await user.click(uploadTab())
+    await user.click(githubTab())
+
+    expect(screen.getByRole('list', { name: 'Your repos' })).toBeInTheDocument()
+    expect(listed()).toHaveLength(1)
+  })
+
+  it("says so when the repos can't be loaded, and tries again", async () => {
+    const { user, server } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS })
+    server.override('GET /api/github/repos', () => server.json(502, { error: "GitHub didn't answer. Try again." }))
+
+    await user.click(githubTab())
+    expect(await main().findByText(/Can't load your repos\./)).toBeInTheDocument()
+    expect(screen.queryByText(/Loading your repos/)).not.toBeInTheDocument()
+
+    server.restore('GET /api/github/repos')
+    await user.click(main().getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('list', { name: 'Your repos' })).toBeInTheDocument()
+    expect(screen.queryByText(/Can't load your repos/)).not.toBeInTheDocument()
+  })
+
+  it('offers to connect again when the connection turns out to have expired', async () => {
+    const { user, server } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS })
+    server.override('GET /api/github/repos', () => server.json(409, { error: 'Your GitHub connection has expired. Connect again.' }))
+
+    await user.click(githubTab())
+
+    expect(await main().findByText('Your GitHub connection has expired. Connect again.')).toBeInTheDocument()
+    expect(main().getByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+    expect(main().queryByText(/Connected as/)).not.toBeInTheDocument()
+  })
+
+  it('stops saying "GitHub connected." after a disconnect', async () => {
+    const { user } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS }, '?github=connected')
+    expect(await screen.findByText('GitHub connected.')).toBeInTheDocument()
+    await user.click(await main().findByRole('button', { name: 'Disconnect' }))
+    expect(await main().findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+    expect(screen.queryByText('GitHub connected.')).not.toBeInTheDocument()
+  })
+
+  it('does not repeat "GitHub connected." after a look at the upload tab', async () => {
+    const { user } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS }, '?github=connected')
+    expect(await screen.findByText('GitHub connected.')).toBeInTheDocument()
+
+    await user.click(uploadTab())
+    await user.click(githubTab())
+
+    expect(screen.queryByText('GitHub connected.')).not.toBeInTheDocument()
+  })
+
+  it('follows a disconnect made in the "Scan a repo" window', async () => {
+    const { user } = await openProject({ connect: true, connectedAs: 'alice', repos: REPOS })
+    await user.click(githubTab())
+    await main().findByRole('list', { name: 'Your repos' })
+
+    await user.click(within(document.getElementById('sidebar')!).getByRole('button', { name: 'Scan a repo' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Scan a repo' })
+    await user.click(await within(dialog).findByRole('button', { name: 'Disconnect' }))
+    await within(dialog).findByRole('link', { name: 'Connect GitHub' })
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    expect(await main().findByRole('link', { name: 'Connect GitHub' })).toBeInTheDocument()
+    expect(main().queryByRole('list', { name: 'Your repos' })).not.toBeInTheDocument()
   })
 
   it('says GitHub is connected after coming back from GitHub and opens the GitHub tab', async () => {

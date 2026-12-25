@@ -12,9 +12,6 @@ const fixture = (path: string) => readFileSync(new URL(`../../../../test-fixture
 /** Real npm output: 4 packages, 3 of them direct. */
 const NPM_BASIC = fixture("npm-basic/package-lock.json");
 const NPM_V1 = fixture("npm-v1/package-lock.json");
-const { lockfileV1WithoutManifest: V1_RULE } = JSON.parse(fixture("upload-checks.json").toString("utf8")) as {
-  lockfileV1WithoutManifest: { field: string; message: string };
-};
 
 const LIST: LockfileList = { repo: "octo/shop", branch: "main", commit: SHA, lockfiles: ["package-lock.json", "packages/web/package-lock.json"], truncated: false };
 
@@ -40,11 +37,14 @@ function stubApi(options: { list?: LockfileList; files?: Record<string, Buffer>;
 
 async function setUp(stub = stubApi(), limits: { importLimit?: number; anonymousImportLimit?: number } = {}) {
   const connections = createMemoryConnectionStore();
-  const built = await aliceAndBob({ githubApi: stub.api, connections, importLimit: 100, anonymousImportLimit: 100, ...limits });
+  const built = await aliceAndBob({ githubApi: stub.api, connections, connect: CONNECT, importLimit: 100, anonymousImportLimit: 100, ...limits });
   const project = await createProject(built.alice);
   const aliceId = (await built.alice.get("/api/auth/me")).body.user.id as string;
   return { ...built, project, aliceId, connections, stub };
 }
+
+/** "Connect GitHub" as server.ts gives it when it is set up; these tests never go through it. */
+const CONNECT = { authorizeUrl: () => "https://github.com/", connect: async () => "failed" as const, revoke: async () => {} };
 
 const lockfilesUrl = (projectId: string) => `/api/projects/${projectId}/github/lockfiles`;
 const scansUrl = (projectId: string) => `/api/projects/${projectId}/github/scans`;
@@ -130,6 +130,17 @@ describe("POST /api/projects/:projectId/github/lockfiles (tracker 13.4, D49)", (
     expect(res.body).toEqual({ error: "GitHub's request limit is used up until 13:05 UTC." });
   });
 
+  it("leaves out the connect hint when connecting isn't set up on this server", async () => {
+    const { api } = stubApi({ problem: { kind: "rate-limited", resetAt: new Date("2026-01-01T13:05:00Z") } });
+    const { alice } = await aliceAndBob({ githubApi: api });
+    const project = await createProject(alice);
+
+    for (const url of [lockfilesUrl(project.id), "/api/github/lockfiles"]) {
+      const res = await alice.post(url).send({ repo: "octo/shop" }).expect(429);
+      expect(res.body).toEqual({ error: "GitHub's request limit is used up until 13:05 UTC." });
+    }
+  });
+
   it("forgets a token GitHub no longer accepts and asks the person to connect again", async () => {
     const { alice, project, connections, aliceId } = await setUp(stubApi({ problem: { kind: "unauthorized" } }));
     await connections.save(aliceId, { githubUserId: "42", login: "alice", token: "gho_revoked" });
@@ -177,16 +188,47 @@ describe("POST /api/projects/:projectId/github/scans (tracker 13.4, D49)", () =>
     expect(stub.api.readFile.mock.calls.map((c) => c[2])).toEqual(["package-lock.json", "package.json"]);
   });
 
-  it("gives the upload's message for a v1 lockfile with no package.json", async () => {
-    const { alice, project } = await setUp(stubApi({ files: { "package-lock.json": NPM_V1 } }));
+  // An upload says "choose" or "remove" a file. Here the files are in the repository, so the advice is
+  // about the repository, and the message names the file: there are no file cards to show it under.
+  it.each<[string, Record<string, string | Buffer>, { field: string; message: string }]>([
+    [
+      "a v1 lockfile with no package.json",
+      { "package-lock.json": NPM_V1 },
+      {
+        field: "manifest",
+        message:
+          "This package-lock.json is version 1, which doesn't say which packages you added yourself, and there is no package.json beside it. Add package.json to the repository, then scan again.",
+      },
+    ],
+    [
+      "a lockfile that isn't valid",
+      { "package-lock.json": "{ not json" },
+      { field: "lockfile", message: 'package-lock.json isn\'t valid JSON (line 1: unexpected "n").' },
+    ],
+    [
+      "a package.json that isn't valid",
+      { "package-lock.json": NPM_BASIC, "package.json": "{ not json" },
+      { field: "manifest", message: 'package.json isn\'t valid JSON (line 1: unexpected "n"). Fix it in the repository, then scan again.' },
+    ],
+    [
+      "an empty package.json",
+      { "package-lock.json": NPM_BASIC, "package.json": "" },
+      { field: "manifest", message: "package.json is empty. Fix it in the repository, then scan again." },
+    ],
+    [
+      "a lockfile saved as package.json",
+      { "package-lock.json": NPM_BASIC, "package.json": NPM_BASIC },
+      { field: "manifest", message: "package.json is really a package-lock.json. Fix it in the repository, then scan again." },
+    ],
+    [
+      "a package.json with text the database can't keep",
+      { "package-lock.json": NPM_BASIC, "package.json": '{"dependencies":{"bad\\u0000name":"1.0.0"}}' },
+      { field: "manifest", message: "package.json has characters npm never writes. Fix it in the repository, then scan again." },
+    ],
+  ])("says what to do in the repository about %s", async (_name, files, problem) => {
+    const { alice, project } = await setUp(stubApi({ files: Object.fromEntries(Object.entries(files).map(([path, text]) => [path, Buffer.from(text)])) }));
     const res = await alice.post(scansUrl(project.id)).send(scanBody("package-lock.json")).expect(400);
-    expect(res.body.details).toEqual([{ field: V1_RULE.field, message: V1_RULE.message }]);
-  });
-
-  it("gives the upload's message for a lockfile that isn't valid", async () => {
-    const { alice, project } = await setUp(stubApi({ files: { "package-lock.json": Buffer.from("{ not json") } }));
-    const res = await alice.post(scansUrl(project.id)).send(scanBody("package-lock.json")).expect(400);
-    expect(res.body.details[0]).toMatchObject({ field: "lockfile", message: expect.stringContaining("isn't valid JSON") });
+    expect(res.body.details).toEqual([problem]);
   });
 
   it("says so when the lockfile is gone at that commit", async () => {

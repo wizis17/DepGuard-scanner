@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isStorable } from "../../http/storable.js";
 
 /**
  * Client for OSV (guide §9 step 6). The batch lookup, POST https://api.osv.dev/v1/querybatch,
@@ -63,7 +64,17 @@ export interface OsvClientOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Most requests for one batch, pages included, so a response that always has "more" can't keep a scan busy forever. */
   maxPages?: number;
+  /** The clock; only tests replace it. */
+  now?: () => number;
 }
+
+/**
+ * How long one scan may go on asking OSV about its packages, and again for their advisories
+ * (tracker 14.3). Each request already has its own limit and tries, but there can be hundreds: with
+ * OSV down, a big scan could stay "Scanning" for over an hour. What is left counts as not checked.
+ */
+export const OSV_TIME_LIMIT_MS = 2 * 60_000;
+export const OSV_STOPPED = "OSV took too long, so DepGuard stopped asking after 2 minutes";
 
 /**
  * The most queries OSV takes in one request. Not in OSV's documentation: measured on 2026-12-13,
@@ -116,6 +127,7 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
     backoffMs = 1_000,
     sleep = wait,
     maxPages = 20,
+    now = Date.now,
   } = options;
   const tooSlow = `OSV did not answer in time (limit ${timeoutMs / 1000} s)`;
 
@@ -166,12 +178,16 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
   }
 
   /** Up to MAX_QUERIES_PER_REQUEST distinct packages, with every page of their results. */
-  async function queryChunk(chunk: PackageVersion[]): Promise<PackageCheck[]> {
+  async function queryChunk(chunk: PackageVersion[], deadline: number): Promise<PackageCheck[]> {
     const found: VulnerabilityRef[][] = chunk.map(() => []);
     const failed = new Map<number, string>();
     let pending: { index: number; pageToken?: string }[] = chunk.map((_, index) => ({ index }));
 
     for (let page = 1; pending.length > 0; page++) {
+      if (now() >= deadline) {
+        for (const { index } of pending) failed.set(index, OSV_STOPPED);
+        break;
+      }
       if (page > maxPages) {
         for (const { index } of pending) failed.set(index, `OSV kept sending more pages of results (stopped after ${maxPages})`);
         break;
@@ -216,9 +232,10 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
 
       // One batch at a time: a large lockfile is a handful of requests, and OSV isn't flooded.
       const checks = new Map<string, PackageCheck>();
+      const deadline = now() + OSV_TIME_LIMIT_MS;
       for (let start = 0; start < list.length; start += MAX_QUERIES_PER_REQUEST) {
         const chunk = list.slice(start, start + MAX_QUERIES_PER_REQUEST);
-        const results = await queryChunk(chunk);
+        const results = await queryChunk(chunk, deadline);
         chunk.forEach((p, i) => checks.set(keyOf(p), results[i]!));
       }
       return packages.map((p) => checks.get(keyOf(p))!);
@@ -230,7 +247,7 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
       try {
         const record = await sendWithRetry(path, { method: "GET" }, (body) => {
           const parsed = OsvRecordSchema.safeParse(body);
-          if (!parsed.success || parsed.data.id !== id) throw new OsvRequestError(UNREADABLE, true);
+          if (!parsed.success || parsed.data.id !== id || !isStorable(parsed.data)) throw new OsvRequestError(UNREADABLE, true);
           return parsed.data;
         });
         return { ok: true, record };

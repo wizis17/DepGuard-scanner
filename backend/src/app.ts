@@ -2,12 +2,14 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
+import { sendInvalid } from "./http/invalid-input.js";
 import { createAuthRouter, type AuthOptions } from "./modules/auth/auth.routes.js";
 import { createGitHubConnectionRouters } from "./modules/github/github-connection.routes.js";
 import { createGitHubImportRouter } from "./modules/github/github-import.routes.js";
 import type { GitHubOptions } from "./modules/github/github-options.js";
 import { createProjectsRouter, type ProjectsOptions } from "./modules/projects/projects.routes.js";
 import { createFindingsRouter } from "./modules/scans/findings.routes.js";
+import { createScanLimit } from "./modules/scans/scan-limit.js";
 import { createScansRouter, type ScansOptions } from "./modules/scans/scans.routes.js";
 
 export interface AppOptions {
@@ -22,10 +24,13 @@ export interface AppOptions {
   scans: ScansOptions;
   /** GitHub REST API and, when set up, "Connect GitHub" (tracker 13.4). Injected so tests need no network. */
   github: GitHubOptions;
+  /** Scans each person may start per hour, however they start them (D56). Default 30. */
+  scanLimit?: number;
 }
 
-export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }: AppOptions) {
+export function createApp({ corsOrigin, checkDb, auth, projects, scans, github, scanLimit = 30 }: AppOptions) {
   const app = express();
+  const limit = createScanLimit(scanLimit);
 
   app.disable("x-powered-by");
   app.use(helmet());
@@ -37,13 +42,13 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }
   const connection = createGitHubConnectionRouters({ github, ownership: projects.ownership, secureCookies: auth.secureCookies }, auth.tokens);
   app.use("/api/auth/github/callback/connect", connection.callback);
   app.use("/api/auth", createAuthRouter({ ...auth, githubConnect: Boolean(github.connections && github.connect) }));
-  const imports = createGitHubImportRouter({ github, projects }, auth.tokens);
+  const imports = createGitHubImportRouter({ github, projects, scanLimit: limit }, auth.tokens);
   app.use("/api/github", imports.github);
   app.use("/api/github", connection.api);
   // Before the projects router, whose requireAuth would otherwise answer first.
   app.use("/api/projects", imports.projects);
-  app.use("/api/projects", createProjectsRouter(projects, auth.tokens));
-  app.use("/api/scans", createScansRouter(scans, auth.tokens));
+  app.use("/api/projects", createProjectsRouter({ ...projects, scanLimit: limit }, auth.tokens));
+  app.use("/api/scans", createScansRouter({ ...scans, scanLimit: limit }, auth.tokens));
   app.use("/api/findings", createFindingsRouter(scans, auth.tokens));
 
   // Liveness: the process is up.
@@ -67,6 +72,13 @@ export function createApp({ corsOrigin, checkDb, auth, projects, scans, github }
   });
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    // A request Express couldn't read (broken JSON, too large, a bad address) is the sender's mistake.
+    // It isn't logged: the error carries the whole body, which on sign-in holds a password.
+    const status: unknown = err?.status;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      if (err.type === "entity.parse.failed") return sendInvalid(res, [{ field: "body", message: "This request isn't valid JSON." }]);
+      return void res.status(status).json({ error: status === 413 ? "Request too large" : "Bad request" });
+    }
     console.error(err);
     res.status(500).json({ error: "Internal server error" });
   };

@@ -3,6 +3,7 @@ import { Router, type CookieOptions, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { invalidInput } from "../../http/invalid-input.js";
+import { isStorable, UNSTORABLE_TEXT } from "../../http/storable.js";
 import type { GitHubSignIn } from "./github-client.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { requireAuth } from "./require-auth.js";
@@ -42,7 +43,7 @@ function sameState(a: string, b: string) {
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address").max(254));
 
 const RegisterBody = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long (100 characters max)"),
+  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long (100 characters max)").refine(isStorable, UNSTORABLE_TEXT),
   email,
   password: z
     .string()

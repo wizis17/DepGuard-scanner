@@ -46,6 +46,7 @@ export interface GitHubApi {
 
 const API = "https://api.github.com";
 const LOCKFILE = "package-lock.json";
+const MAX_REDIRECTS = 3;
 
 const RepoAnswer = z.object({ full_name: z.string(), default_branch: z.string() });
 const BranchAnswer = z.object({ commit: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }) });
@@ -71,8 +72,8 @@ function isOfferedLockfile(path: string) {
 const byRootFirst = (a: string, b: string) => (a === LOCKFILE ? -1 : b === LOCKFILE ? 1 : a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * GitHub's REST API, read-only, for public repos. Only `https://api.github.com` is ever called, and
- * every path part is URL-encoded. Any answer DepGuard can't use becomes a GitHubApiError.
+ * GitHub's REST API, read-only, for public repos. Only `https://api.github.com` is ever called, also
+ * when GitHub redirects (a renamed repo), and every path part is URL-encoded. Any answer DepGuard can't use becomes a GitHubApiError.
  */
 export function createGitHubApi(options: { fetch?: typeof fetch; timeoutMs?: number; maxFileBytes?: number } = {}): GitHubApi {
   const { fetch: fetchImpl = fetch, timeoutMs = 10_000, maxFileBytes = MAX_UPLOAD_BYTES } = options;
@@ -81,9 +82,20 @@ export function createGitHubApi(options: { fetch?: typeof fetch; timeoutMs?: num
   async function call(path: string, token: string | null, accept = "application/vnd.github+json"): Promise<Response | null> {
     const headers: Record<string, string> = { Accept: accept, "User-Agent": "DepGuard", "X-GitHub-Api-Version": "2022-11-28" };
     if (token !== null) headers.Authorization = `Bearer ${token}`;
+    const signal = AbortSignal.timeout(timeoutMs); // one limit for the call and its redirects together
+    let url = `${API}${path}`;
     let response: Response;
     try {
-      response = await fetchImpl(`${API}${path}`, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      for (let hop = 0; ; hop++) {
+        // Redirects are followed here, not by fetch, so each new address is checked first (tracker 14.3).
+        response = await fetchImpl(url, { headers, signal, redirect: "manual" });
+        const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+        if (location === null) break;
+        const next = new URL(location, url);
+        if (next.origin !== API || hop === MAX_REDIRECTS) return fail({ kind: "unavailable" });
+        await response.body?.cancel().catch(() => {});
+        url = next.href;
+      }
     } catch {
       return fail({ kind: "unavailable" });
     }

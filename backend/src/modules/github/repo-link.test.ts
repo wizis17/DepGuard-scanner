@@ -23,6 +23,7 @@ describe("parseRepoLink (tracker 13.4, D49)", () => {
     "https://evil.com/github.com/a/b",
     "https://github.com/a",
     "https://github.com/a/b/../c",
+    "https://github.com/a/b/tree/../c",
     "ftp://github.com/a/b",
     "https://github.com/owner/repo?tab=x",
     "https://github.com/owner/repo#readme",

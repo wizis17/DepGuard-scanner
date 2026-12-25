@@ -1,0 +1,48 @@
+{
+  "kind": "partly-patched",
+  "about": "lodash 4.17.21 fixes two older advisories, but two later ones affect it.",
+  "sourceCheckedOn": "2026-12-23",
+  "packages": 1,
+  "status": "COMPLETED",
+  "findings": [
+    {
+      "package": "lodash",
+      "version": "4.17.21",
+      "advisory": "GHSA-r5fr-rjxr-66jc",
+      "severity": "HIGH",
+      "fixedVersion": "4.18.0",
+      "via": [
+        "lodash"
+      ],
+      "source": "https://github.com/advisories/GHSA-r5fr-rjxr-66jc"
+    },
+    {
+      "package": "lodash",
+      "version": "4.17.21",
+      "advisory": "GHSA-xxjr-mmjv-4gpg",
+      "severity": "MEDIUM",
+      "fixedVersion": "4.17.23",
+      "via": [
+        "lodash"
+      ],
+      "source": "https://github.com/advisories/GHSA-xxjr-mmjv-4gpg"
+    }
+  ],
+  "notAffected": [
+    {
+      "package": "lodash",
+      "version": "4.17.21",
+      "advisory": "GHSA-35jh-r3h4-6jhm",
+      "reason": "fixed",
+      "source": "https://github.com/advisories/GHSA-35jh-r3h4-6jhm"
+    },
+    {
+      "package": "lodash",
+      "version": "4.17.21",
+      "advisory": "GHSA-29mw-wpgm-hmr9",
+      "reason": "fixed",
+      "source": "https://github.com/advisories/GHSA-29mw-wpgm-hmr9"
+    }
+  ],
+  "skipped": []
+}

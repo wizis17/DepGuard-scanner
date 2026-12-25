@@ -234,7 +234,8 @@ describe.skipIf(!url)("Prisma project store (real database)", () => {
     const scan = await store.addScan(project.id, alice, { sourceFileName: "package-lock.json", dependencies: many });
 
     expect(await prisma.dependency.count({ where: { scanId: scan!.id } })).toBe(10_000);
-  });
+    // About 1.5 s alone, but over 5 s (the default limit) while the whole suite runs beside it.
+  }, 30_000);
 
   it("deletes the scan's packages together with the project", async () => {
     const project = await store.create(alice, { name: "shop-api", description: null });

@@ -1,11 +1,13 @@
 import type { AdvisoryStore } from "./advisory-store.js";
-import type { OsvClient, RecordLookup, VulnerabilityRef } from "./osv-client.js";
+import { OSV_STOPPED, OSV_TIME_LIMIT_MS, type OsvClient, type RecordLookup, type VulnerabilityRef } from "./osv-client.js";
 
 export interface AdvisoryCacheOptions {
   osv: Pick<OsvClient, "getVulnerability">;
   store: AdvisoryStore;
   /** Most record requests to OSV at the same time. */
   concurrency?: number;
+  /** The clock; only tests replace it. */
+  now?: () => number;
 }
 
 export interface AdvisoryCache {
@@ -27,7 +29,7 @@ function changedSince(keptModifiedAt: Date, osvModified: string) {
   return Number.isNaN(modified) || modified > keptModifiedAt.getTime();
 }
 
-export function createAdvisoryCache({ osv, store, concurrency = 5 }: AdvisoryCacheOptions): AdvisoryCache {
+export function createAdvisoryCache({ osv, store, concurrency = 5, now = Date.now }: AdvisoryCacheOptions): AdvisoryCache {
   return {
     async load(refs) {
       // Many packages can list the same advisory; it is looked up once, with the latest date seen.
@@ -48,10 +50,16 @@ export function createAdvisoryCache({ osv, store, concurrency = 5 }: AdvisoryCac
 
       // A few requests at a time: faster than one by one, without flooding OSV. If OSV can't send
       // a changed advisory, the old copy is not used: the change may be a new fixed version.
+      // After the time limit the rest isn't asked for (tracker 14.3); what was kept helps the next scan.
+      const deadline = now() + OSV_TIME_LIMIT_MS;
       let next = 0;
       const worker = async () => {
         while (next < toFetch.length) {
           const id = toFetch[next++]!;
+          if (now() >= deadline) {
+            found.set(id, { ok: false, reason: OSV_STOPPED });
+            continue;
+          }
           const result = await osv.getVulnerability(id);
           if (result.ok) await store.save(result.record);
           found.set(id, result);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { downloadReport, getScan, listFindings, rescan, type Finding, type ReportFormat, type ScanDetail } from '../api/projects'
+import { downloadReport, getScan, listFindings, rescan, TOO_MANY_SCANS, type Finding, type ReportFormat, type ScanDetail } from '../api/projects'
 import { useAuth } from '../auth/auth-context'
 import { card, pageSummary, pageTitle, primaryButton, secondaryButton } from '../components/button-styles'
 import { useCurrentProject } from '../components/current-project'
@@ -100,6 +100,7 @@ const scanAgainFailure = {
   'not-found': 'This scan no longer exists.',
   conflict: "This scan hasn't finished yet. Wait for it to end, then scan again.",
   unavailable: "Can't start the scan. Check your connection and try again.",
+  'too-many': TOO_MANY_SCANS,
 } as const
 
 /** /scans/:scanId — the scan while it runs (wireframe 5, status only, D38), then its results (wireframe 6, tracker 12.1). */

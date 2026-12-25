@@ -19,8 +19,11 @@ const invalid = (field: string, message: string) => ({ status: 400, body: { erro
 /** "HH:MM UTC". */
 const utcTime = (date: Date) => `${date.toISOString().slice(11, 16)} UTC`;
 
-/** GitHub's problem as DepGuard's status and body. `connected`: the request used the person's own token. */
-export function answerFor(problem: GitHubProblem, connected: boolean): { status: number; body: object } {
+/**
+ * GitHub's problem as DepGuard's status and body. `offerConnect`: connecting GitHub would help and this
+ * person can do it, so it is suggested when GitHub's limit is used up.
+ */
+export function answerFor(problem: GitHubProblem, { offerConnect }: { offerConnect: boolean }): { status: number; body: object } {
   switch (problem.kind) {
     case "repo-not-found":
       return invalid("repo", GITHUB_TEXT.repoNotFound);
@@ -30,7 +33,7 @@ export function answerFor(problem: GitHubProblem, connected: boolean): { status:
       return { status: 413, body: { error: "File too large", details: [{ field: "lockfile", message: GITHUB_TEXT.tooLarge }] } };
     case "rate-limited": {
       const when = problem.resetAt ? `GitHub's request limit is used up until ${utcTime(problem.resetAt)}.` : "GitHub's request limit is used up. Try again later.";
-      return { status: 429, body: { error: connected ? when : `${when} Connect GitHub to get your own limit.` } };
+      return { status: 429, body: { error: offerConnect ? `${when} Connect GitHub to get your own limit.` : when } };
     }
     case "unauthorized":
       return { status: 409, body: { error: GITHUB_TEXT.expired } };
